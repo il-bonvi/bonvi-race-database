@@ -1,0 +1,868 @@
+---
+import Base from '../layouts/Base.astro';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<Base title="Come vengono rilevate le salite — Race Database by Bonvi" description="Come funziona il rilevamento automatico delle salite nel visualizzatore GPX: smoothing, pendenza di riferimento, tolleranza, unione e filtri. Con grafici interattivi.">
+<div class="page-layout">
+
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-inner">
+      <div class="brand">
+        <div class="brand-mark">BRD</div>
+        <div>
+          <div class="brand-name">Race Database</div>
+          <div class="brand-sub">Easy</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <a href={`${base}/`} class="nav-btn">Prossime Gare</a>
+        <a href={`${base}/archivio`} class="nav-btn">Archivio</a>
+        <a href={`${base}/bmap`} class="nav-btn">BMAP</a>
+        <a href={`${base}/progetto`} class="nav-btn">Il Progetto</a>
+        <a href={`${base}/faq`} class="nav-btn active">FAQ</a>
+        <a href={`${base}/contattami`} class="nav-btn">Contattami</a>
+      </nav>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <div class="mobile-topbar">
+      <button class="mobile-menu-btn" id="menu-btn" aria-label="Apri menu">☰</button>
+    </div>
+
+    <div class="page-content">
+
+      <header class="page-header">
+        <a href={`${base}/faq`} class="back-link">← FAQ</a>
+        <div class="page-tag">Approfondimento</div>
+        <h1 class="page-title">Come vengono rilevate le salite</h1>
+        <p class="page-lead">L’algoritmo non “vede” una salita: la <b>calcola</b> dal profilo altimetrico. I primi passi spiegano il metodo; in fondo puoi cambiare tutti i parametri e vedere come cambia la rilevazione sul percorso di esempio.</p>
+      </header>
+
+      <div class="tut">
+<!-- 1 SMOOTHING -->
+<div class="card heart c1">
+<h2><span class="n">1</span>Pulire il profilo (smoothing)</h2>
+<p>Come prima cosa si applica uno smoothing. Il profilo grezzo a volte è frastagliato in quanto i dati altimetrici possono essere imprecisi. Si fa la <b>media dei punti vicini</b> entro un raggio in metri e si ottiene una linea più liscia.</p>
+<div class="sl" data-g="demo" data-k="smooth" data-l="Raggio di smoothing" data-min="0" data-max="150" data-step="5" data-u=" m"></div>
+<svg id="c1" viewBox="0 0 800 250"></svg>
+<div class="tip">Troppo poco: restano oscillazioni e finte micro-salite. Troppo: le cime si schiacciano e le salite sembrano più basse. Valore standard: 30&nbsp;m.</div>
+</div>
+
+<!-- 2 CORE -->
+<div class="card heart c2">
+<h2><span class="n">2</span>Dove inizia e finisce una salita</h2>
+<p>Quasi ogni strada sale un po’ ovunque: anche lo 0,5&nbsp;% “sale”. Se si chiamasse salita ogni tratto con dislivello positivo, tutto diventerebbe una salita. Serve una <b>pendenza di riferimento</b> (default 3&nbsp;%): sotto quella soglia il tratto non conta come salita.</p>
+<p>Non basta confrontare tratto per tratto: un solo metro più piano spezzerebbe tutto. L’idea è semplice: a ogni passo si guarda quanto si è saliti <b>in più (o in meno)</b> rispetto alla soglia, e si <b>somma</b> quella differenza lungo il percorso.</p>
+<ul>
+<li>Tratto al 6&nbsp;% con soglia 3&nbsp;% → in 100&nbsp;m si guadagnano 6&nbsp;m, ma la soglia “ne chiedeva” solo 3 → <b>+3&nbsp;m</b> di dislivello in eccesso.</li>
+<li>Tratto all’1&nbsp;% → in 100&nbsp;m si guadagna 1&nbsp;m contro i 3 richiesti → <b>−2&nbsp;m</b>.</li>
+<li>Tratto in discesa → la differenza è ancora più negativa.</li>
+</ul>
+<p>Sommando queste differenze si ottiene la <b>quota al netto della soglia</b> (in breve <b>quota netta</b>, chiamata anche dislivello in eccesso cumulato):</p>
+<div class="eq"><b>quota netta(d) = quota(d) − (pendenza di riferimento × distanza)</b></div>
+<p>Questa quantità <b>cresce solo dove la pendenza reale supera la soglia</b>. Una salita è un intervallo in cui sale: parte dal minimo locale e finisce al massimo successivo.</p>
+
+<h3>Profilo e linea di riferimento</h3>
+<p>La linea tratteggiata blu è la pendenza di riferimento. Dove la pendenza è <b style="color:#16a34a">maggiore</b> di quella linea, si accumula dislivello in eccesso; dove è <b style="color:#6b7280">minore</b>, se ne perde.</p>
+<div class="sl" data-g="demo" data-k="ref" data-l="Pendenza di riferimento" data-min="0" data-max="6" data-step="0.5" data-u="%"></div>
+<div class="pre">Scelte rapide: <button type="button" onclick="setDemo('ref',0)">0%</button><button type="button" onclick="setDemo('ref',2)">2%</button><button type="button" onclick="setDemo('ref',3)">3% (standard)</button><button type="button" onclick="setDemo('ref',5)">5%</button></div>
+<svg id="c2a" viewBox="0 0 800 250"></svg>
+<p class="leg"><b>①</b> Profilo della strada e quota alla pendenza di riferimento (azzurro tratteggiato). <b style="color:#16a34a">Verde</b> = pendenza sopra la soglia; <b style="color:#6b7280">grigio</b> = sotto la soglia.</p>
+
+<svg id="c2" viewBox="0 0 800 260"></svg>
+<p class="leg"><b>② Quota netta</b> (dislivello in eccesso cumulato). Stesso stile: <b style="color:#16a34a">verde</b> dove la curva sale, <b style="color:#6b7280">grigio</b> dove scende. La linea azzurra tratteggiata è solo il livello di partenza: conta la <b>pendenza</b> della curva — piatta = esattamente alla soglia, in salita = sopra la soglia, in discesa = sotto. Una salita è un tratto in cui questa curva <b>cresce</b>: inizio al punto verde (minimo), fine al punto rosso (massimo).</p>
+
+<h3>Cosa cambia alzando o abbassando la soglia</h3>
+<ul>
+<li><b>0&nbsp;%</b> — quasi ogni metro guadagnato fa salire la quota netta → salite lunghissime, confini poco significativi.</li>
+<li><b>3&nbsp;%</b> — i tratti dolci (attacco all’1–2&nbsp;%, finale quasi piano) restano fuori: la salita inizia dove la strada diventa davvero ripida.</li>
+<li><b>5&nbsp;%</b> — solo i tratti duri restano: restano i muri.</li>
+</ul>
+<div class="tip">Se le salite partono (o finiscono) troppo presto, alza la pendenza di riferimento. Inizio e fine cadono sui <b>veri estremi</b> della quota netta, non sul primo/ultimo punto sopra una soglia locale.</div>
+</div>
+
+<!-- 3 TOLLERANZA -->
+<div class="card heart c3">
+<h2><span class="n">3</span>Quando si chiude una salita (tolleranza)</h2>
+<p>Dentro una salita possono esserci falsopiani o un tratto in leggera discesa. La quota netta può calare un po’ senza che la salita sia finita: si chiude solo quando, dal massimo, perde più di <b>X metri</b> (la tolleranza).</p>
+<p>È il passo che <b>decide i confini</b> di ogni salita sul profilo netto. L’unione della sezione 4 è diversa: arriva dopo, e può incollare due salite già rilevate se la pausa in mezzo è corta.</p>
+<p>L’algoritmo legge la curva da sinistra a destra. Finché sei in salita, tiene un <b style="color:#dc2626">pavimento</b> a <i>massimo − tolleranza</i>. <b>Se la curva ci cade sotto, la salita è finita.</b> Se invece risale oltre il vecchio massimo, il pavimento sale con lei. Muovi la tolleranza e guarda.</p>
+<div class="t3row"><label>Che tipo di pausa?</label><span id="t3pre"></span></div>
+<div class="t3row"><label>Tolleranza</label><input id="t3tol" type="range" min="2" max="60" step="1" value="12"><b id="t3tolv"></b></div>
+<svg id="t3c" viewBox="0 0 800 300"></svg>
+<p class="t3leg"><i style="border-color:#dc2626"></i>pavimento (massimo − tolleranza)<i style="border-color:#2563eb"></i>per aprire una nuova salita bisogna risalire fin qui</p>
+<div class="t3st" id="t3st"></div>
+<div class="t3res" id="t3res"></div>
+<div class="tip">La tolleranza è in metri di quota netta, non di pendenza reale. Un tratto piano appena sotto soglia regge più a lungo di una discesa netta. Con soglia 3&nbsp;% e tolleranza 12&nbsp;m: un tratto allo 0,5&nbsp;% regge circa 480&nbsp;m (12 ÷ 0,025), una discesa al −5&nbsp;% circa 150&nbsp;m (12 ÷ 0,08).</div>
+</div>
+
+<!-- 4 MERGE -->
+<div class="card heart c4">
+<h2><span class="n">4</span>Unire salite vicine</h2>
+<p>Due salite separate da una pausa breve sono, in pratica, una sola. Si uniscono se <b>entrambe</b> le condizioni sono vere:</p>
+<ul>
+<li>la pausa è corta rispetto alla più corta delle due (soglia in percentuale);</li>
+<li>nella pausa non si perde troppa quota rispetto al dislivello della più piccola.</li>
+</ul>
+<p>Esempio isolato (non dipende dagli altri cursori): due salite, una pausa in mezzo.</p>
+<div class="sl" data-g="demo" data-k="mgap" data-l="Lunghezza della pausa" data-min="100" data-max="1500" data-step="50" data-u=" m"></div>
+<div class="sl" data-g="demo" data-k="mdip" data-l="Quota persa nella pausa" data-min="0" data-max="40" data-step="1" data-u=" m"></div>
+<div class="sl" data-g="demo" data-k="pause" data-l="Pausa max (% della più corta)" data-min="0" data-max="60" data-step="5" data-u="%"></div>
+<div class="sl" data-g="demo" data-k="drop" data-l="Calo max (% del dislivello)" data-min="0" data-max="30" data-step="1" data-u="%"></div>
+<svg id="c4" viewBox="0 0 800 200"></svg>
+<p class="ro" id="mv"></p>
+<div class="tip">Si usa il minimo delle due lunghezze/dislivelli così una salitella corta non si attacca a una grande salita lontana. L’unione avviene <b>prima</b> dei filtri finali, così una salita spezzata non perde metà del tratto perché troppo breve.</div>
+</div>
+
+<!-- 5 FILTRI -->
+<div class="card heart c5">
+<h2><span class="n">5</span>Filtri e difficoltà</h2>
+<p>Alla fine si scartano le salite troppo <b>corte</b> (&lt;&nbsp;350&nbsp;m), troppo <b>dolci</b> (pendenza media &lt;&nbsp;3&nbsp;%) o con <b>difficoltà</b> troppo bassa (&lt;&nbsp;20). La difficoltà è:</p>
+<div class="eq"><b>difficoltà = (pendenza media %)² × (lunghezza in km)</b></div>
+<p>La pendenza pesa al quadrato: raddoppiare la pendenza moltiplica per 4; raddoppiare la lunghezza solo per 2.</p>
+<div class="sl" data-g="demo" data-k="g" data-l="Pendenza media" data-min="1" data-max="14" data-step="0.5" data-u="%"></div>
+<div class="sl" data-g="demo" data-k="km" data-l="Lunghezza" data-min="0.3" data-max="15" data-step="0.1" data-u=" km"></div>
+<p id="dres" style="font-size:1.05rem;margin:.5rem 0"></p>
+<p class="leg">Scala: <i style="background:#9aca3c"></i>&lt;75 Facile <i style="background:#ffa500"></i>&lt;150 Moderata <i style="background:#ff8c00"></i>&lt;300 Impegnativa <i style="background:#ff4500"></i>&lt;600 Difficile <i style="background:#b22222"></i>&lt;900 Estrema <i style="background:#800000"></i>&lt;1200 HC <i style="background:#000"></i>oltre Leggendaria</p>
+</div>
+
+<!-- RISULTATO INTERATTIVO (parametri indipendenti) -->
+<div class="card heart c6">
+<h2>Il risultato sul percorso di esempio</h2>
+<p>Profilo con salite diverse (dolce, ripida, corta, lunga), discese e pause di lunghezza diversa. I cursori qui sotto sono <b>indipendenti</b> dai passi precedenti: cambiano solo questo grafico e la tabella. Con i valori standard le salite 2 e 3 restano separate (la pausa è circa il 34&nbsp;% della più corta): porta <b>Pausa max</b> a 40&nbsp;% e <b>Calo max</b> a 10&nbsp;% e diventano una sola.</p>
+
+<div class="params-grid">
+  <div class="sl" data-g="res" data-k="smooth" data-l="Smoothing" data-min="0" data-max="150" data-step="5" data-u=" m"></div>
+  <div class="sl" data-g="res" data-k="ref" data-l="Pendenza di riferimento" data-min="0" data-max="6" data-step="0.5" data-u="%"></div>
+  <div class="sl" data-g="res" data-k="tol" data-l="Tolleranza" data-min="2" data-max="60" data-step="1" data-u=" m"></div>
+  <div class="sl" data-g="res" data-k="pause" data-l="Pausa max (% più corta)" data-min="0" data-max="60" data-step="5" data-u="%"></div>
+  <div class="sl" data-g="res" data-k="drop" data-l="Calo max (% dislivello)" data-min="0" data-max="30" data-step="1" data-u="%"></div>
+  <div class="sl" data-g="res" data-k="minAvg" data-l="Pendenza media min." data-min="0" data-max="8" data-step="0.5" data-u="%"></div>
+  <div class="sl" data-g="res" data-k="minLen" data-l="Lunghezza min." data-min="100" data-max="1000" data-step="50" data-u=" m"></div>
+  <div class="sl" data-g="res" data-k="minDiff" data-l="Difficoltà min." data-min="0" data-max="80" data-step="5" data-u=""></div>
+</div>
+<div class="pre">
+  <button type="button" onclick="resetRes()">Valori standard</button>
+</div>
+
+<svg id="c5" viewBox="0 0 800 250"></svg>
+<p class="leg"><i style="background:#9ca3af"></i>candidate (prima di unione e filtri) <i style="background:#fc5200"></i>salite finali</p>
+<table id="tb"></table>
+</div>
+
+<!-- TROUBLESHOOTING -->
+<div class="card heart c7">
+<h2>Se qualcosa non torna</h2>
+<table>
+<tr><th>Cosa vedi</th><th>Cosa provare</th></tr>
+<tr><td>La salita parte o finisce troppo presto</td><td>Alza la <b>pendenza di riferimento</b></td></tr>
+<tr><td>Una salita è spezzata in due</td><td>Alza <b>tolleranza</b> o <b>pausa max</b></td></tr>
+<tr><td>Due salite diverse risultano fuse</td><td>Abbassa <b>pausa max</b> o <b>calo max</b></td></tr>
+<tr><td>Troppe salitelle</td><td>Alza pendenza media min., lunghezza min. o difficoltà min.</td></tr>
+<tr><td>Cime troppo basse / profilo “impastato”</td><td>Riduci lo <b>smoothing</b></td></tr>
+</table>
+<p class="leg" style="margin-top:.7rem">Valori standard: smoothing 30&nbsp;m · riferimento 3&nbsp;% · tolleranza 12&nbsp;m · pendenza media min. 3&nbsp;% · pausa max 15&nbsp;% · calo max 5&nbsp;% · lunghezza min. 350&nbsp;m · difficoltà min. 20. Limite noto: la quota GPS ha errori di qualche metro; con punti molto radi lo smoothing da 30&nbsp;m è quasi neutro.</p>
+</div>
+      </div>
+
+      <div class="faq-cta">
+        <p>Qualcosa non torna su una gara?</p>
+        <a href={`${base}/contattami`} class="cta-btn">Contattami →</a>
+      </div>
+
+    </div>
+  </main>
+
+  <footer>
+    <a href="https://linktr.ee/bonvicin.coaching" target="_blank">
+      &copy; 2026 Andrea Bonvicin — BRD Race Database — Licenza AGPL v3
+    </a>
+  </footer>
+
+</div>
+</Base>
+
+<!-- Drawer mobile (stesso comportamento delle altre pagine) -->
+<script>
+  const menuBtn = document.getElementById('menu-btn') as HTMLElement;
+  const overlay = document.getElementById('sidebar-overlay') as HTMLElement;
+  const sidebar = document.getElementById('sidebar') as HTMLElement;
+
+  function openDrawer() { sidebar.classList.add('open'); overlay.classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function closeDrawer() { sidebar.classList.remove('open'); overlay.classList.remove('open'); document.body.style.overflow = ''; }
+
+  menuBtn?.addEventListener('click', openDrawer);
+  overlay?.addEventListener('click', closeDrawer);
+  document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', closeDrawer));
+</script>
+
+<!-- Logica del tutorial: IDENTICA all'originale. is:inline = niente bundling, le funzioni
+     restano globali (servono agli onclick="setDemo(...)" / "resetRes()" nel markup). -->
+<script is:inline>
+/* ── Parametri demo (passi 1–5) e risultato (sezione finale) ── */
+const DEMO = {
+  smooth: 30, ref: 3, tol: 12, pause: 15, drop: 5,
+  g: 6, km: 3, mgap: 700, mdip: 0, pg: 0.5
+};
+const RES = {
+  smooth: 30, ref: 3, tol: 12, pause: 15, drop: 5,
+  minAvg: 3, minLen: 350, minDiff: 20
+};
+const RES_DEFAULTS = { ...RES };
+
+/* ── Profili ──────────────────────────────────────────────────
+   DEMO: profilo didattico (passi 2–4), già liscio.
+   RES: profilo misto con salite diverse e pause varie (solo sezione risultato).
+   RAW: stesso schema di DEMO ma con rumore GPS (solo passo 1). */
+function buildFromSegs(segs, baseEle, noisy) {
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const D = [0], E = [baseEle];
+  segs.forEach(([L, g]) => {
+    for (let x = 0; x < L; x += 20) {
+      D.push(D[D.length - 1] + 20);
+      let de = 0.2 * g;
+      if (noisy) de += (rnd() - 0.5) * 0.55;
+      E.push(E[E.length - 1] + de);
+    }
+  });
+  if (noisy) for (let i = 0; i < E.length; i++) E[i] += (rnd() - 0.5) * 5.5;
+  return { D, E, N: D.length, MAXD: D[D.length - 1] };
+}
+
+/* Demo: un paio di salite chiare per spiegare il meccanismo */
+/* Demo sezioni 1–2–4–5: profilo didattico originale */
+const DEMO_SEGS = [
+  [1000, 0.3],
+  [900,  1.5],
+  [2000, 6.2],
+  [500,  1.0],
+  [1600, 7.0],
+  [800, -4.0],
+  [600,  0.2],
+  [1400, 5.0],
+  [900, -3.5]
+];
+const RAW_P  = buildFromSegs(DEMO_SEGS, 280, true);
+const DEMO_P = buildFromSegs(DEMO_SEGS, 280, false);
+
+
+
+/* Risultato: altimetria realistica — salite, discese, falsopiani, ondulato */
+const RES_SEGS = [
+  [1200,  0.4],   // piano di partenza
+  [800,   1.8],   // leggero saliscendi in salita
+  [400,  -1.2],   // piccola discesa
+  [1500,  5.2],   // prima salita media
+  [300,   1.0],   // falsopiano
+  [700,   7.8],   // muro
+  [1800, -4.2],   // discesa lunga
+  [900,   0.3],   // fondovalle
+  [600,   2.5],   // ripresa dolce
+  [400,  -0.8],   // ondulato
+  [500,   1.5],
+  [2000,  6.0],   // salita lunga
+  [350,  -1.5],   // breve discesa (candidata a spezzare)
+  [1200,  5.8],   // ripresa (fusione se tolleranza/pausa lo permettono)
+  [1000, -3.5],   // discesa
+  [700,   0.2],   // piano
+  [900,   3.5],   // salitella borderline
+  [500,  -2.0],   // discesa
+  [400,   0.5],
+  [1600,  8.0],   // salita ripida finale
+  [300,   2.0],   // finale più dolce
+  [1100, -5.0],   // discesa di arrivo
+  [600,   0.1]
+];
+const RES_P = buildFromSegs(RES_SEGS, 320, false);
+
+function sm(v, D, R) {
+  const N = v.length;
+  return v.map((_, i) => {
+    let a = 0, n = 0;
+    for (let j = i; j >= 0 && D[i] - D[j] <= R; j--) { a += v[j]; n++; }
+    for (let j = i + 1; j < N && D[j] - D[i] <= R; j++) { a += v[j]; n++; }
+    return a / n;
+  });
+}
+
+function zz(f, t) {
+  const p = [];
+  let dir = 0, mn = 0, mx = 0, x = 0;
+  for (let i = 1; i < f.length; i++) {
+    if (!dir) {
+      if (f[i] < f[mn]) mn = i;
+      if (f[i] > f[mx]) mx = i;
+      if (f[i] - f[mn] >= t) { p.push({ i: mn, t: 'min' }); dir = 1; x = i; }
+      else if (f[mx] - f[i] >= t) { p.push({ i: mx, t: 'max' }); dir = -1; x = i; }
+    } else if (dir > 0) {
+      if (f[i] > f[x]) x = i;
+      else if (f[x] - f[i] >= t) { p.push({ i: x, t: 'max' }); dir = -1; x = i; }
+    } else {
+      if (f[i] < f[x]) x = i;
+      else if (f[i] - f[x] >= t) { p.push({ i: x, t: 'min' }); dir = 1; x = i; }
+    }
+  }
+  if (dir) p.push({ i: x, t: dir > 0 ? 'max' : 'min' });
+  return p;
+}
+
+function detect(profile, opts) {
+  const { D, E, N } = profile;
+  const es = opts.smooth > 0 ? sm(E, D, opts.smooth) : E.slice();
+  const g0 = opts.ref / 100;
+  const f = es.map((e, i) => e - g0 * D[i]);
+  const pv = zz(f, opts.tol);
+  const cand = [];
+  for (let k = 0; k + 1 < pv.length; k++)
+    if (pv[k].t === 'min' && pv[k + 1].t === 'max' && pv[k + 1].i > pv[k].i)
+      cand.push({ s: pv[k].i, e: pv[k + 1].i });
+  const c = cand.map(x => ({ ...x }));
+  if (opts.pause > 0) {
+    let m = true;
+    while (m) {
+      m = false;
+      for (let k = 0; k + 1 < c.length; k++) {
+        const A = c[k], B = c[k + 1];
+        const la = D[A.e] - D[A.s], lb = D[B.e] - D[B.s];
+        const gap = D[B.s] - D[A.e];
+        const ga = es[A.e] - es[A.s], gb = es[B.e] - es[B.s];
+        let lo = es[A.e];
+        for (let i = A.e; i <= B.s; i++) lo = Math.min(lo, es[i]);
+        if (gap <= opts.pause / 100 * Math.min(la, lb) &&
+            es[A.e] - lo <= opts.drop / 100 * Math.min(ga, gb)) {
+          c.splice(k, 2, { s: A.s, e: B.e });
+          m = true; break;
+        }
+      }
+    }
+  }
+  const minAvg = opts.minAvg != null ? opts.minAvg : 3;
+  const minLen = opts.minLen != null ? opts.minLen : 350;
+  const minDiff = opts.minDiff != null ? opts.minDiff : 20;
+  const out = c.map(cl => {
+    const len = D[cl.e] - D[cl.s];
+    const gain = es[cl.e] - es[cl.s];
+    const avg = len > 0 ? gain / len * 100 : 0;
+    return { ...cl, len, gain, avg, diff: avg * avg * len / 1000 };
+  }).filter(x =>
+    Math.round(x.avg * 10) / 10 >= minAvg &&
+    x.len >= minLen &&
+    Math.round(x.diff) >= minDiff
+  );
+  return { es, f, pv, cand, out, D, MAXD: profile.MAXD };
+}
+
+const lab = d =>
+  d < 75  ? ['Facile', '#9aca3c'] :
+  d < 150 ? ['Moderata', '#ffa500'] :
+  d < 300 ? ['Impegnativa', '#ff8c00'] :
+  d < 600 ? ['Difficile', '#ff4500'] :
+  d < 900 ? ['Estrema', '#b22222'] :
+  d < 1200? ['HC', '#800000'] :
+            ['Leggendaria', '#000'];
+
+/* Plot generico (asse Y auto) */
+function plot(id, profile, { lines, bands = [], dots = [], extra, yFixed }) {
+  const { D, MAXD } = profile;
+  let lo, hi;
+  if (yFixed) {
+    lo = yFixed.lo; hi = yFixed.hi;
+  } else {
+    const all = lines.flatMap(l => l.y.filter(v => v != null && !isNaN(v)));
+    lo = Math.min(...all) - 10;
+    hi = Math.max(...all) + 10;
+  }
+  const H = yFixed ? 240 : 220;
+  const topPad = 20, botPad = 30;
+  const X = d => 50 + d / MAXD * 735;
+  const Y = v => topPad + (H - topPad - botPad) * (1 - (v - lo) / (hi - lo || 1));
+  let s = '';
+  /* griglia e ticks Y */
+  const rng = hi - lo, st = [5, 10, 20, 25, 50, 100, 200, 250, 500].find(x => rng / x <= 6) || 500;   // tick su valori tondi
+  for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) {
+    const yy = Y(v);
+    s += `<line x1="50" x2="785" y1="${yy}" y2="${yy}" stroke="#eee"/>`;
+    s += `<text x="46" y="${yy + 4}" text-anchor="end">${Math.round(v)}</text>`;
+  }
+  /* zero line se richiesto (azzurra tratteggiata, come la linea di riferimento) */
+  if (yFixed && yFixed.zeroLine && lo < 0 && hi > 0) {
+    const y0 = Y(0);
+    s += `<line x1="50" x2="785" y1="${y0}" y2="${y0}" stroke="#2563eb" stroke-width="2" stroke-dasharray="6 4"/>`;
+    s += `<text x="783" y="${y0 - 5}" text-anchor="end" style="fill:#2563eb;font-size:10px">livello di partenza</text>`;
+  }
+  const maxKm = Math.floor(MAXD / 1000);   // niente etichette oltre la fine del percorso
+  for (let k = 0; k <= maxKm; k += 2)
+    s += `<text x="${X(k * 1000)}" y="${H - 4}" text-anchor="${X(k * 1000) > 765 ? 'end' : 'middle'}">${k} km</text>`;
+  bands.forEach(b => {
+    s += `<rect x="${X(D[b.s])}" y="${b.top || 12}" width="${Math.max(X(D[b.e]) - X(D[b.s]), 1)}" height="${b.h || (H - 40)}" fill="${b.c}" opacity="${b.o}" ${b.dash ? 'stroke="#6b7280" stroke-dasharray="4 3"' : ''}/>`;
+    if (b.t) s += `<text x="${(X(D[b.s]) + X(D[b.e])) / 2}" y="26" text-anchor="middle" style="fill:#c2410c;font-weight:700;font-size:13px">${b.t}</text>`;
+  });
+  lines.forEach(l => {
+    const pts = l.y.map((v, i) => (v == null || isNaN(v)) ? null : X(D[i]).toFixed(1) + ',' + Y(v).toFixed(1)).filter(Boolean).join(' ');
+    s += `<polyline fill="none" stroke="${l.c}" stroke-width="${l.w}" ${l.dash ? 'stroke-dasharray="6 4"' : ''} points="${pts}"/>`;
+  });
+  dots.forEach(d => s += `<circle cx="${X(D[d.i])}" cy="${Y(d.y)}" r="5.5" fill="${d.c}" stroke="#fff" stroke-width="2"/>`);
+  if (extra) s += extra(X, Y);
+  document.getElementById(id).innerHTML = s;
+}
+
+/* Quota netta: stesso stile del grafico ① — verde sopra soglia, grigio sotto, zero azzurro tratteggiato */
+function plotQuotaCorretta(id, profile, r, opts) {
+  /* opts.showTol: disegna dal massimo la tolleranza (linea rossa tratteggiata) */
+  const { D, N } = profile;
+  const f0 = r.f[0];
+  const vals = r.f.map(v => v - f0);
+  const keep = new Set(r.cand.flatMap(c => [c.s, c.e]));
+  const pvShow = r.pv.filter(p => keep.has(p.i));   // niente Min/Max che non sono inizio/fine di una salita
+  const maxAbs = Math.max(20, ...vals.map(Math.abs));
+  const pad = maxAbs * 0.15;
+  const showTol = opts && opts.showTol;
+  const tol = (opts && opts.tol != null) ? opts.tol : DEMO.tol;
+
+  plot(id, profile, {
+    lines: [],
+    bands: r.cand.map(c => ({ ...c, c: '#16a34a', o: .12 })),
+    dots: pvShow.map(p => ({ i: p.i, y: vals[p.i], c: p.t === 'min' ? '#16a34a' : '#dc2626' })),
+    yFixed: { lo: -maxAbs - pad, hi: maxAbs + pad, zeroLine: true },
+    extra: (X, Y) => {
+      let s = '';
+      /* segmenti colorati */
+      for (let i = 0; i < N - 1; i++) {
+        const rising = vals[i + 1] > vals[i];
+        s += `<line x1="${X(D[i])}" y1="${Y(vals[i])}" x2="${X(D[i + 1])}" y2="${Y(vals[i + 1])}" stroke="${rising ? '#16a34a' : '#9ca3af'}" stroke-width="3.2"/>`;
+      }
+      /* etichette min/max */
+      pvShow.forEach(p => {
+        const lab = p.t === 'min' ? 'Min' : 'Max';
+        const col = p.t === 'min' ? '#16a34a' : '#dc2626';
+        const dy = p.t === 'min' ? 18 : -12;
+        const px = X(D[p.i]), anc = px < 70 ? 'start' : px > 765 ? 'end' : 'middle';
+        const tx = anc === 'start' ? px + 7 : anc === 'end' ? px - 7 : px;
+        s += `<text x="${tx}" y="${Y(vals[p.i]) + dy}" text-anchor="${anc}" fill="${col}" font-size="11" font-weight="600">${lab}</text>`;
+      });
+      /* dal ogni massimo: soglia max-tol e bracket rosso */
+      if (showTol) {
+        pvShow.filter(p => p.t === 'max').forEach(p => {
+          const yMax = vals[p.i];
+          const yThresh = yMax - tol;
+          const x0 = X(D[p.i]);
+          /* linea orizzontale tratteggiata grigia da questo max verso destra un po' */
+          const left = x0 > 700;   // vicino al bordo destro il bracket va a sinistra
+          const x1 = left ? Math.max(x0 - 90, 50) : Math.min(x0 + 90, 785);
+          s += `<line x1="${x0}" x2="${x1}" y1="${Y(yThresh)}" y2="${Y(yThresh)}" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+          /* bracket verticale rosso = tolleranza */
+          const xBr = left ? x0 - 18 : x0 + 18;
+          s += `<line x1="${xBr}" y1="${Y(yMax)}" x2="${xBr}" y2="${Y(yThresh)}" stroke="#dc2626" stroke-width="2" stroke-dasharray="4 3"/>`;
+          s += `<line x1="${xBr - 5}" y1="${Y(yMax)}" x2="${xBr + 5}" y2="${Y(yMax)}" stroke="#dc2626" stroke-width="1.5"/>`;
+          s += `<line x1="${xBr - 5}" y1="${Y(yThresh)}" x2="${xBr + 5}" y2="${Y(yThresh)}" stroke="#dc2626" stroke-width="1.5"/>`;
+          s += `<text x="${left ? xBr - 8 : xBr + 8}" y="${(Y(yMax) + Y(yThresh)) / 2 + 4}" text-anchor="${left ? 'end' : 'start'}" fill="#dc2626" font-size="11" font-weight="600">${tol} m</text>`;
+        });
+      }
+      return s;
+    }
+  });
+}
+
+function renderDemo() {
+  const g0 = DEMO.ref / 100;
+
+  /* 1 — smoothing sul grezzo */
+  const esRaw = sm(RAW_P.E, RAW_P.D, DEMO.smooth);
+  plot('c1', RAW_P, {
+    lines: [
+      { y: RAW_P.E, c: '#cbd5e1', w: 1 },
+      { y: esRaw, c: '#fc5200', w: 2.5 }
+    ]
+  });
+
+  /* 2a — profilo fisso + linea riferimento che si muove.
+     Scala Y ancorata solo al profilo strada (non alla linea di riferimento). */
+  const E = DEMO_P.E, D = DEMO_P.D, N = DEMO_P.N;
+  const e0 = E[0];
+  const refLine = E.map((_, i) => e0 + g0 * D[i]);
+  const eleLo = Math.min(...E) - 15;
+  const eleHi = Math.max(...E) + 15;
+  plot('c2a', DEMO_P, {
+    lines: [],
+    yFixed: { lo: eleLo, hi: eleHi },
+    extra: (X, Y) => {
+      let s = '';
+      /* profilo colorato: verde sopra soglia, grigio sotto */
+      const w = 4;
+      for (let i = 0; i < N - 1; i++) {
+        const a = Math.max(0, i - w), b = Math.min(N - 1, i + w);
+        const gr = (E[b] - E[a]) / (D[b] - D[a] || 1);
+        s += `<line x1="${X(D[i])}" y1="${Y(E[i])}" x2="${X(D[i + 1])}" y2="${Y(E[i + 1])}" stroke="${gr > g0 ? '#16a34a' : '#9ca3af'}" stroke-width="3.2"/>`;
+      }
+      /* linea di riferimento azzurra tratteggiata (solo punti dentro la scala) */
+      const pts = [];
+      for (let i = 0; i < N; i++) {
+        const v = refLine[i];
+        if (v >= eleLo && v <= eleHi) pts.push(X(D[i]).toFixed(1) + ',' + Y(v).toFixed(1));
+      }
+      if (pts.length > 1)
+        s += `<polyline fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="6 4" points="${pts.join(' ')}"/>`;
+      return s;
+    }
+  });
+
+  /* 2b — quota netta (zero a metà) */
+  const r = detect(DEMO_P, { smooth: 0, ref: DEMO.ref, tol: DEMO.tol, pause: DEMO.pause, drop: DEMO.drop });
+  plotQuotaCorretta('c2', DEMO_P, r);
+
+  /* 4 — esempio isolato unione */
+  {
+    const LA = 1500, LB = 1800, GA = 90, GB = 126;
+    const gap = DEMO.mgap, dip = DEMO.mdip, T = LA + gap + LB;
+    const pts = [[0, 0], [LA, GA], [LA + gap, GA - dip], [T, GA - dip + GB]];
+    const X = d => 20 + d / T * 760;
+    const Y = v => 170 - (v + dip + 5) / (GA + GB + dip + 10) * 150;
+    const o1 = gap / Math.min(LA, LB) * 100 <= DEMO.pause;
+    const o2 = dip / Math.min(GA, GB) * 100 <= DEMO.drop;
+    const u = o1 && o2;
+    const bd = (a, b, t) =>
+      `<rect x="${X(a)}" y="12" width="${X(b) - X(a)}" height="165" fill="#fc5200" opacity=".3"/><text x="${(X(a) + X(b)) / 2}" y="30" text-anchor="middle" style="fill:#c2410c;font-weight:700;font-size:13px">${t}</text>`;
+    document.getElementById('c4').innerHTML =
+      (u ? bd(0, T, '1 salita') : bd(0, LA, '1') + bd(LA + gap, T, '2')) +
+      `<polyline fill="none" stroke="#374151" stroke-width="2.5" points="${pts.map(q => X(q[0]) + ',' + Y(q[1])).join(' ')}"/>`;
+    document.getElementById('mv').innerHTML =
+      `Pausa: ${gap}&nbsp;m = <b>${(gap / Math.min(LA, LB) * 100).toFixed(0)}%</b> della più corta (${LA}&nbsp;m), limite ${DEMO.pause}% ${o1 ? '✓' : '✗'}<br>` +
+      `Calo: ${dip}&nbsp;m = <b>${(dip / Math.min(GA, GB) * 100).toFixed(0)}%</b> del dislivello della più piccola (${GA}&nbsp;m), limite ${DEMO.drop}% ${o2 ? '✓' : '✗'}<br>` +
+      `Risultato: <b>${u ? 'UNA salita sola' : 'DUE salite separate'}</b>`;
+  }
+
+  /* 5 — difficoltà interattiva (solo illustrativa) */
+  {
+    const d = DEMO.g * DEMO.g * DEMO.km;
+    const [l, k] = lab(d);
+    document.getElementById('dres').innerHTML =
+      `${DEMO.g}² × ${DEMO.km}&nbsp;km = <b>${Math.round(d)}</b> <span class="pill" style="background:${k}">${l}</span>`;
+  }
+}
+
+function renderRes() {
+  const r = detect(RES_P, {
+    smooth: RES.smooth,
+    ref: RES.ref,
+    tol: RES.tol,
+    pause: RES.pause,
+    drop: RES.drop,
+    minAvg: RES.minAvg,
+    minLen: RES.minLen,
+    minDiff: RES.minDiff
+  });
+  plot('c5', RES_P, {
+    lines: [{ y: r.es, c: '#374151', w: 2 }],
+    bands: [
+      ...r.cand.map(c => ({ ...c, c: '#9ca3af', o: .18, dash: 1, top: 40, h: 180 })),
+      ...r.out.map((c, i) => ({ ...c, c: '#fc5200', o: .35, t: i + 1 }))
+    ]
+  });
+  document.getElementById('tb').innerHTML =
+    '<tr><th>#</th><th>Da → a</th><th>Lunghezza</th><th>Dislivello</th><th>Pend. media</th><th>Difficoltà</th></tr>' +
+    (r.out.length
+      ? r.out.map((c, i) => {
+          const [l, k] = lab(c.diff);
+          return `<tr><td>${i + 1}</td><td>${(RES_P.D[c.s] / 1000).toFixed(1)} → ${(RES_P.D[c.e] / 1000).toFixed(1)} km</td><td>${(c.len / 1000).toFixed(2)} km</td><td>${Math.round(c.gain)} m</td><td>${c.avg.toFixed(1)}%</td><td><span class="pill" style="background:${k}">${Math.round(c.diff)} · ${l}</span></td></tr>`;
+        }).join('')
+      : '<tr><td colspan="6">Nessuna salita con questi valori.</td></tr>');
+}
+
+function setDemo(k, v) {
+  DEMO[k] = v;
+  document.querySelectorAll(`.sl[data-g="demo"][data-k="${k}"]`).forEach(o => {
+    const inp = o.querySelector('input');
+    if (inp) inp.value = v;
+    const b = o.querySelector('b');
+    if (b) b.textContent = v + o.dataset.u;
+  });
+  renderDemo();
+}
+
+function setRes(k, v) {
+  RES[k] = v;
+  document.querySelectorAll(`.sl[data-g="res"][data-k="${k}"]`).forEach(o => {
+    const inp = o.querySelector('input');
+    if (inp) inp.value = v;
+    const b = o.querySelector('b');
+    if (b) b.textContent = v + o.dataset.u;
+  });
+  renderRes();
+}
+
+function resetRes() {
+  Object.assign(RES, RES_DEFAULTS);
+  document.querySelectorAll('.sl[data-g="res"]').forEach(o => {
+    const k = o.dataset.k;
+    const inp = o.querySelector('input');
+    if (inp) inp.value = RES[k];
+    const b = o.querySelector('b');
+    if (b) b.textContent = RES[k] + o.dataset.u;
+  });
+  renderRes();
+}
+
+/* Inizializza tutti gli slider */
+document.querySelectorAll('.sl').forEach(e => {
+  const g = e.dataset.g;
+  const k = e.dataset.k;
+  const store = g === 'res' ? RES : DEMO;
+  e.innerHTML =
+    `<label>${e.dataset.l}</label>` +
+    `<input type="range" min="${e.dataset.min}" max="${e.dataset.max}" step="${e.dataset.step}" value="${store[k]}">` +
+    `<b>${store[k]}${e.dataset.u}</b>`;
+  const inp = e.querySelector('input');
+  const apply = (v) => (g === 'res' ? setRes : setDemo)(k, v);
+  inp.addEventListener('input', () => apply(+inp.value));
+  inp.addEventListener('wheel', ev => {
+    ev.preventDefault();
+    const step = parseFloat(e.dataset.step) || 1;
+    const min = parseFloat(e.dataset.min);
+    const max = parseFloat(e.dataset.max);
+    const delta = ev.deltaY < 0 ? step : -step;
+    const next = Math.min(max, Math.max(min, +(store[k] + delta).toFixed(4)));
+    if (next !== store[k]) apply(next);
+  }, { passive: false });
+});
+
+renderDemo();
+renderRes();
+
+/* ── Passo 3: scansione animata della tolleranza ── */
+(function(){
+
+const PRE={breve:['Discesa breve (−18 m)',[[1600,6.5],[300,-6],[1200,6.5]]],
+ falso:['Falsopiano lungo (600 m allo 0,5%)',[[1600,6.5],[600,.5],[1200,6.5]]],
+ lunga:['Discesa vera (−54 m)',[[1600,6.5],[900,-6],[1400,6.5]]]};
+const REF=3;let cur='breve',D,E,f,N,MAXD,lo,hi,timer=null;
+const $=id=>document.getElementById(id);
+function build(){const segs=PRE[cur][1];D=[0];E=[280];
+ segs.forEach(([L,g])=>{for(let x=0;x<L;x+=20){D.push(D[D.length-1]+20);E.push(E[E.length-1]+.2*g)}});
+ N=D.length;MAXD=D[N-1];f=E.map((e,i)=>e-REF/100*D[i]-E[0]);
+ const mn=Math.min(...f),mx=Math.max(...f),pad=(mx-mn)*.18;lo=mn-pad;hi=mx+pad;
+ let pk=0;while(pk<N-1&&f[pk+1]>=f[pk])pk++;      // primo picco = fine del primo tratto in salita
+ lo=Math.min(lo,f[pk]-60-4)}                        // lascia spazio al pavimento anche con tolleranza massima
+// zigzag con scansione parziale fino a K; registra l'istante di conferma (at)
+function zz(t,K){const p=[];let dir=0,mn=0,mx=0,x=0;
+ for(let i=1;i<=K;i++){
+  if(!dir){if(f[i]<f[mn])mn=i;if(f[i]>f[mx])mx=i;
+   if(f[i]-f[mn]>=t){p.push({i:mn,t:'min',at:i});dir=1;x=i}else if(f[mx]-f[i]>=t){p.push({i:mx,t:'max',at:i});dir=-1;x=i}}
+  else if(dir>0){if(f[i]>f[x])x=i;else if(f[x]-f[i]>=t){p.push({i:x,t:'max',at:i});dir=-1;x=i}}
+  else{if(f[i]<f[x])x=i;else if(f[i]-f[x]>=t){p.push({i:x,t:'min',at:i});dir=1;x=i}}}
+ if(K===N-1&&dir)p.push({i:x,t:dir>0?'max':'min',at:K,end:true});   // a fine percorso l'ultimo estremo si chiude da solo
+ return{p,dir,x}}
+function render(){
+ const tol=+$('t3tol').value,k=N-1;$('t3tolv').textContent=tol+' m';
+ const X=d=>50+d/MAXD*730,Y=v=>20+(hi-v)/(hi-lo)*235;
+ const z=zz(tol,k),full=zz(tol,N-1);
+ // salite: coppie min→max confermate + eventuale salita aperta
+ const pairs=[];for(let j=0;j+1<z.p.length;j++)if(z.p[j].t=='min'&&z.p[j+1].t=='max')pairs.push([z.p[j].i,z.p[j+1].i]);
+ const last=z.p[z.p.length-1],open=z.dir>0&&last&&last.t=='min'?last.i:null;
+ const inC=new Array(N).fill(false);pairs.forEach(([a,b])=>{for(let i=a;i<b;i++)inC[i]=true});
+ if(open!==null)for(let i=open;i<k;i++)inC[i]=true;
+ let s='';
+ const range=hi-lo,st=[5,10,20,25,50,100].find(x=>range/x<=6)||100;
+ for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st)s+=`<line x1="50" x2="780" y1="${Y(v)}" y2="${Y(v)}" stroke="#eee"/><text x="44" y="${Y(v)+4}" text-anchor="end">${Math.round(v)}</text>`;
+ for(let km=0;km*1000<=MAXD;km++)s+=`<text x="${X(km*1000)}" y="285" text-anchor="${X(km*1000)>770?'end':'middle'}">${km} km</text>`;
+ pairs.forEach(([a,b])=>s+=`<rect x="${X(D[a])}" y="12" width="${X(D[b])-X(D[a])}" height="243" fill="#16a34a" opacity=".1"/>`);
+ if(open!==null)s+=`<rect x="${X(D[open])}" y="12" width="${X(D[k])-X(D[open])}" height="243" fill="#16a34a" opacity=".07" stroke="#16a34a" stroke-dasharray="4 3"/>`;
+ // parte non ancora scansionata (chiara)
+ s+=`<polyline fill="none" stroke="#d1d5db" stroke-width="2" points="${f.map((v,i)=>i>=k?X(D[i]).toFixed(1)+','+Y(v).toFixed(1):'').filter(Boolean).join(' ')}"/>`;
+ for(let i=0;i<k;i++)s+=`<line x1="${X(D[i])}" y1="${Y(f[i])}" x2="${X(D[i+1])}" y2="${Y(f[i+1])}" stroke="${inC[i]?'#16a34a':'#9ca3af'}" stroke-width="3.4"/>`;
+ // pavimento: allineato al primo picco (massimo − tolleranza), steso su tutto il resto del percorso
+let pk=0;while(pk<N-1&&f[pk+1]>=f[pk])pk++;
+let vl=pk;while(vl<N-1&&f[vl+1]<=f[vl])vl++;
+const fl=f[pk]-tol,x0=X(D[pk]),yM=Y(f[pk]),yF=Y(fl);
+s+=`<line x1="${x0}" x2="780" y1="${yF}" y2="${yF}" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="6 4"/>`+
+ `<circle cx="${x0}" cy="${yM}" r="5" fill="none" stroke="#dc2626" stroke-width="2"/>`+
+ `<line x1="${x0+14}" x2="${x0+14}" y1="${yM}" y2="${yF}" stroke="#dc2626" stroke-width="2"/>`+
+ `<text x="${x0+20}" y="${(yM+yF)/2+4}" style="fill:#dc2626;font-weight:600">${tol} m</text>`;
+// soglia di riapertura: fondo della discesa + tolleranza
+if(vl>pk){const yB=Y(f[vl]+tol),xv=X(D[vl]);
+ s+=`<line x1="${xv}" x2="780" y1="${yB}" y2="${yB}" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="6 4"/><circle cx="${xv}" cy="${Y(f[vl])}" r="5" fill="none" stroke="#2563eb" stroke-width="2"/>`}
+// punti confermati (solo inizio/fine di salite)
+ const keep=new Set([...pairs.flat(),...(open!==null?[open]:[])]);
+ z.p.filter(p=>keep.has(p.i)).forEach(p=>s+=`<circle cx="${X(D[p.i])}" cy="${Y(f[p.i])}" r="5.5" fill="${p.t=='min'?'#16a34a':'#dc2626'}" stroke="#fff" stroke-width="2"/>`);
+ 
+ $('t3c').innerHTML=s;
+ // commento
+ const el=$('t3st'),r1=v=>v.toFixed(0);let t='',cls='';
+ const drop=f[pk]-f[vl];
+ if(vl>pk&&drop>tol){cls='close';t=`<b>La salita si chiude.</b> Dal picco (${r1(f[pk])} m) la curva scende fino a ${r1(f[vl])} m: un calo di quota netta di ${r1(drop)} m, più della tolleranza (${tol} m). Attraversa il pavimento rosso (${r1(fl)} m), quindi la prima salita finisce al punto rosso. Per aprirne una nuova la curva deve risalire fino a <b>${r1(f[vl]+tol)} m</b> (linea blu).`}
+ else{cls='up';t=`<b>La salita continua.</b> Dal picco (${r1(f[pk])} m) la curva cala al massimo di ${r1(Math.max(0,drop))} m di quota netta, entro la tolleranza (${tol} m): non attraversa il pavimento rosso (${r1(fl)} m), quindi la pausa viene assorbita e le due parti restano una sola salita.`}
+ el.className='t3st '+cls;el.innerHTML=t;
+ // risultato a fine percorso + "peso" della pausa
+ const cl=[];for(let j=0;j+1<full.p.length;j++)if(full.p[j].t=='min'&&full.p[j+1].t=='max')cl.push((D[full.p[j].i]/1000).toFixed(1)+'–'+(D[full.p[j+1].i]/1000).toFixed(1)+' km');
+ const p2=zz(2,N-1).p,M=p2.filter(p=>p.t=='max'),m2=p2.filter(p=>p.t=='min');
+ let w='';if(M.length>=2&&m2.length>=2){const dr=f[M[0].i]-f[m2[1].i];
+  w=f[M[1].i]>f[M[0].i]?(dr<=60?`Nella quota netta la pausa pesa <b>${Math.ceil(dr)} m</b>: con tolleranza ≥ ${Math.ceil(dr)} m le due salite diventano una.`:`Nella quota netta la pausa pesa <b>${Math.ceil(dr)} m</b>: oltre la tolleranza massima (60 m). È una discesa vera, le due salite restano distinte.`):'La seconda salita non supera la prima: restano distinte.'}
+ $('t3res').innerHTML=`<b>Alla fine del percorso con tolleranza ${tol} m:</b> ${cl.length} ${cl.length==1?'salita':'salite'} (${cl.join(' e ')||'nessuna'}). ${w}`}
+function setPre(n){cur=n;build();document.querySelectorAll('#t3pre button').forEach(b=>b.classList.toggle('on',b.dataset.n==n));render()}
+$('t3pre').innerHTML=Object.entries(PRE).map(([n,v])=>`<button class="t3b" data-n="${n}">${v[0]}</button>`).join(' ');
+document.querySelectorAll('#t3pre button').forEach(b=>b.onclick=()=>setPre(b.dataset.n));
+$('t3tol').oninput=render;
+/* rotella del mouse sullo slider della tolleranza (come negli altri passi) */
+$('t3tol').addEventListener('wheel',ev=>{ev.preventDefault();const el=$('t3tol'),step=parseFloat(el.step)||1,
+ next=Math.min(+el.max,Math.max(+el.min,+el.value+(ev.deltaY<0?step:-step)));
+ if(next!==+el.value){el.value=next;render()}},{passive:false});
+setPre('breve');
+
+})();
+</script>
+
+<style is:global>
+  /* ── Layout pagina (stesso schema di faq.astro, ma colonna più larga per i grafici) ── */
+  .page-layout { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: 1fr auto; min-height: 100vh; }
+
+  .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 99; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+  .sidebar-overlay.open { display: block; }
+
+  .sidebar { background: var(--bg2); border-right: 1px solid var(--border); position: sticky; top: 0; height: 100vh; overflow-y: auto; grid-row: 1 / 2; }
+  .sidebar-inner { display: flex; flex-direction: column; padding: 1.5rem 1rem; height: 100%; gap: 1.25rem; }
+
+  .brand { display: flex; align-items: center; gap: 0.85rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
+  .brand-mark { font-family: var(--font-display); font-size: 0.85rem; font-weight: 800; letter-spacing: 0.08em; background: var(--text); color: var(--bg); padding: 0.3rem 0.5rem; border-radius: 2px; flex-shrink: 0; }
+  .brand-name { font-family: var(--font-display); font-size: 1rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1.1; }
+  .brand-sub { font-family: var(--font-mono); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text3); margin-top: 0.15rem; }
+
+  .sidebar-nav { display: flex; flex-direction: column; gap: 0.4rem; }
+  .nav-btn { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text2); text-decoration: none; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: 3px; background: transparent; transition: all 0.15s; display: block; }
+  .nav-btn:hover { color: var(--text); border-color: var(--text2); background: var(--bg3); }
+  .nav-btn.active { color: var(--accent); border-color: var(--accent); background: rgba(212, 64, 26, 0.05); }
+
+  .mobile-topbar { display: none; }
+  .mobile-menu-btn { background: none; border: 1px solid var(--border); border-radius: 3px; cursor: pointer; padding: 0.4rem 0.65rem; font-size: 1.1rem; color: var(--text); line-height: 1; transition: border-color 0.15s; }
+  .mobile-menu-btn:hover { border-color: var(--text2); }
+
+  .main { padding: 3rem 3.5rem; max-width: 960px; min-width: 0; }
+  .page-content { display: flex; flex-direction: column; gap: 2.5rem; }
+
+  .page-header { border-bottom: 1px solid var(--border); padding-bottom: 2rem; }
+  .back-link { display: inline-block; font-family: var(--font-mono); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text2); margin-bottom: 1.25rem; transition: color 0.15s; }
+  .back-link:hover { color: var(--accent); }
+  .page-tag { font-family: var(--font-mono); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--accent); margin-bottom: 0.75rem; }
+  .page-title { font-family: var(--font-display); font-size: 2.8rem; font-weight: 800; letter-spacing: 0.01em; line-height: 1; margin-bottom: 1rem; color: var(--text); }
+  .page-lead { font-size: 1.05rem; color: var(--text2); line-height: 1.6; max-width: 680px; }
+  .page-lead b { color: var(--text); font-weight: 500; }
+
+  .faq-cta { display: flex; align-items: center; gap: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); flex-wrap: wrap; }
+  .faq-cta p { font-size: 0.88rem; color: var(--text2); }
+  .cta-btn { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.75rem 1.25rem; border-radius: 3px; text-decoration: none; background: var(--text); color: var(--bg); border: 1px solid var(--text); transition: all 0.15s; display: inline-block; }
+  .cta-btn:hover { background: var(--accent); border-color: var(--accent); }
+
+  footer { grid-column: 1 / -1; grid-row: 2; text-align: center; padding: 1rem 1.25rem; background: var(--bg2); color: var(--text2); font-size: 0.8rem; border-top: 1px solid var(--border); flex-shrink: 0; }
+  footer a { color: var(--text2); text-decoration: none; font-weight: 500; transition: color 0.2s; }
+  footer a:hover { color: var(--accent); }
+
+  @media (max-width: 768px) {
+    .page-layout { grid-template-columns: 1fr; }
+    .mobile-topbar { display: flex; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); background: var(--bg); position: sticky; top: 0; z-index: 10; margin-bottom: 1.5rem; }
+    .sidebar { position: fixed !important; top: 0; left: 0; height: 100dvh !important; width: 285px; z-index: 100; transform: translateX(-100%); box-shadow: none; overflow-y: auto; }
+    .sidebar.open { transform: translateX(0); box-shadow: 4px 0 32px rgba(0,0,0,0.18); }
+    .sidebar-inner { height: auto; min-height: 100%; padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 1rem)); }
+    .main { padding: 0 1rem calc(1.5rem + env(safe-area-inset-bottom, 0.5rem)); }
+    .page-title { font-size: 2rem; }
+  }
+
+  /* ───────────────────────────────────────────────────────────────
+     Tutorial "Come vengono rilevate le salite"
+     Tutto è namespaced sotto .tut per non toccare il resto del sito.
+     Gli id/classi usati dallo script (.sl, .pre, #c1…#c5, #t3*, #tb…)
+     sono rimasti identici: cambia solo l'aspetto.
+     ─────────────────────────────────────────────────────────────── */
+  .tut { --o: var(--accent); --m: var(--text2); --b: var(--border2); display: flex; flex-direction: column; gap: 1.25rem; }
+  .tut h2 { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1.15; margin-bottom: 0.6rem; }
+  .tut h3 { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text); margin: 1.4rem 0 0.35rem; padding-top: 1rem; border-top: 1px dashed var(--border); }
+  .tut p { margin: 0.55rem 0; font-size: 0.92rem; line-height: 1.7; color: var(--text2); }
+  .tut p b, .tut li b { color: var(--text); font-weight: 500; }
+  .tut ul { margin: 0.45rem 0 0.6rem 1.15rem; font-size: 0.92rem; line-height: 1.7; color: var(--text2); }
+  .tut li { margin: 0.2rem 0; padding-left: 0.2rem; }
+  .tut li::marker { color: var(--c); }
+
+  /* card */
+  .tut .card { --c: var(--accent); background: var(--bg2); border: 1px solid var(--border); border-radius: 4px; padding: 1.4rem 1.5rem; margin: 0; }
+  .tut .card.heart { border-color: var(--c); box-shadow: inset 3px 0 0 var(--c); }
+  .tut .c1 { --c: var(--blue); }
+  .tut .c2 { --c: var(--accent); }
+  .tut .c3 { --c: #B8942E; }
+  .tut .c4 { --c: var(--green); }
+  .tut .c5 { --c: var(--brown); }
+  .tut .c6 { --c: var(--text); }
+  .tut .c7 { --c: #3F8F8F; }
+
+  /* numero del passo + badge */
+  .tut .n { display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; border-radius: 2px; background: var(--c); color: #fff; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 500; margin-right: 0.75rem; flex-shrink: 0; vertical-align: 0.12em; }
+  .tut .badge { background: transparent; color: var(--c); border: 1px solid var(--c); border-radius: 2px; padding: 0.1rem 0.5rem; font-family: var(--font-mono); font-size: 0.6rem; font-weight: 400; text-transform: uppercase; letter-spacing: 0.12em; margin-left: 0.75rem; vertical-align: 0.25em; white-space: nowrap; }
+
+  /* box suggerimento ed equazione */
+  .tut .tip { background: rgba(0,0,0,0.04); background: color-mix(in srgb, var(--c) 7%, transparent); border-left: 3px solid var(--c); border-radius: 0 3px 3px 0; padding: 0.7rem 1rem; font-size: 0.88rem; line-height: 1.65; color: var(--text2); margin: 0.9rem 0 0.2rem; }
+  .tut .tip b { color: var(--text); }
+  .tut .eq { background: var(--bg3); border: 1px solid var(--border2); border-radius: 3px; padding: 0.8rem 1rem; text-align: center; font-family: var(--font-mono); font-size: 0.85rem; color: var(--text); margin: 0.8rem 0; overflow-x: auto; }
+  .tut .eq b { font-weight: 500; color: var(--text); }
+
+  /* grafici */
+  .tut svg { width: 100%; height: auto; display: block; margin: 0.5rem 0; }
+  .tut svg text { font: 11px var(--font-body); fill: var(--text2); }
+  .tut #t3c { width: 100%; height: auto; display: block; margin: 0.5rem 0; }
+  .tut #t3c text { font: 11px var(--font-body); fill: var(--text2); }
+  .tut svg[id^="c"], .tut #t3c { background: var(--bg); border: 1px solid var(--border2); border-radius: 3px; }
+
+  /* slider */
+  .tut .sl, .tut .t3row { display: flex; align-items: center; gap: 0.75rem; font-size: 0.88rem; margin: 0.45rem 0; flex-wrap: wrap; }
+  .tut .sl label, .tut .t3row label { flex: 0 0 15.5rem; line-height: 1.3; font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 400; color: var(--text2); }
+  .tut .sl input[type=range], .tut .t3row input[type=range] { flex: 1; min-width: 140px; accent-color: var(--c, var(--accent)); }
+  .tut .sl b, .tut .t3row b { min-width: 3.8rem; text-align: right; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+  .tut .params-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0.1rem 1.75rem; margin: 0.75rem 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px solid var(--border2); border-radius: 3px; }
+  .tut .params-grid .sl { flex-wrap: nowrap; gap: 0.6rem; }
+  .tut .params-grid .sl label { flex: 0 0 7.5rem; }
+  .tut .params-grid .sl input[type=range] { min-width: 60px; }
+  .tut .params-grid .sl b { min-width: 3.2rem; }
+
+  /* bottoni (stile nav-btn del sito) */
+  .tut .pre { margin: 0.4rem 0 0.6rem; font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); }
+  .tut .pre button, .tut .t3b { font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text2); background: transparent; border: 1px solid var(--border); border-radius: 3px; padding: 0.4rem 0.7rem; margin: 0.15rem 0.2rem 0.15rem 0; cursor: pointer; transition: all 0.15s; }
+  .tut .pre button:hover, .tut .t3b:hover { color: var(--text); border-color: var(--text2); background: var(--bg3); }
+  .tut .t3b.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+  .tut .t3b.on:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tut #t3pre { display: inline-flex; flex-wrap: wrap; gap: 0.1rem; }
+
+  /* legende e box risultato */
+  .tut .leg, .tut .t3leg { font-size: 0.8rem; line-height: 1.6; color: var(--text2); margin: 0.45rem 0; }
+  .tut .leg b { color: var(--text); }
+  .tut .leg i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin: 0 4px 0 12px; }
+  .tut .t3leg i { display: inline-block; width: 18px; height: 0; border-top: 2px dashed; vertical-align: 3px; margin: 0 5px 0 12px; }
+  .tut .ro { background: var(--bg); border: 1px solid var(--border2); border-radius: 3px; padding: 0.7rem 1rem; font-size: 0.88rem; line-height: 1.6; color: var(--text2); margin: 0.55rem 0; }
+  .tut .t3st { border-radius: 3px; padding: 0.7rem 1rem; font-size: 0.88rem; line-height: 1.6; color: var(--text); margin: 0.5rem 0; border: 1px solid var(--border2); background: var(--bg); min-height: 3.6em; }
+  .tut .t3st.up { background: #ecfdf5; border-color: #86efac; }
+  .tut .t3st.close { background: #fef2f2; border-color: #fca5a5; }
+  .tut .t3res { font-size: 0.88rem; line-height: 1.65; color: var(--text2); border-top: 1px solid var(--border2); padding-top: 0.7rem; margin: 0.7rem 0; }
+  .tut .t3res b { color: var(--text); }
+  .tut #dres { color: var(--text); }
+
+  /* tabelle */
+  .tut table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin-top: 0.6rem; }
+  .tut th, .tut td { padding: 0.55rem 0.65rem; border-bottom: 1px solid var(--border2); text-align: left; color: var(--text2); line-height: 1.5; }
+  .tut th { font-family: var(--font-mono); font-size: 0.62rem; font-weight: 400; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); border-bottom-color: var(--border); }
+  .tut td b { color: var(--text); font-weight: 500; }
+  .tut tr:last-child td { border-bottom: none; }
+  .tut .pill { display: inline-block; padding: 1px 8px; border-radius: 2px; color: #fff; font-family: var(--font-mono); font-weight: 500; font-size: 0.72rem; }
+
+  @media (max-width: 640px) {
+    .tut .params-grid { grid-template-columns: 1fr; }
+    .tut .card { padding: 1.1rem 1rem; }
+    .tut table { font-size: 0.78rem; }
+    .tut th, .tut td { padding: 0.45rem 0.35rem; }
+    .tut #tb { display: block; overflow-x: auto; }
+    .tut #tb td, .tut #tb th { white-space: nowrap; }
+    .tut .sl label, .tut .t3row label { flex: 1 0 100%; }
+    .tut .params-grid .sl { flex-wrap: wrap; }
+    .tut .params-grid .sl label { flex: 1 0 100%; }
+  }
+
+</style>

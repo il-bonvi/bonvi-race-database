@@ -458,6 +458,15 @@
         .climbs-params-panel.open {
             display: flex;
         }
+        .params-help-link {
+            display: block;
+            flex: 1 1 100%;
+            font-size: 0.8rem;
+            color: #6b7280;
+            text-decoration: none;
+            margin-bottom: 0.25rem;
+        }
+        .params-help-link:hover { color: #d4401a; text-decoration: underline; }
         .param-group {
             display: flex;
             flex-direction: column;
@@ -990,6 +999,7 @@
                     </button>
                 </div>
                 <div class="climbs-params-panel" id="climbs-params-panel">
+                    <a class="params-help-link" href="come-rilevate-salite/" target="_blank" rel="noopener">ℹ️ Come funziona il rilevamento delle salite →</a>
                     <div class="param-group">
                         <label class="param-label">Smoothing quota</label>
                         <input type="number" class="param-input" id="param-smooth-m" value="30" min="0" max="150" step="5">
