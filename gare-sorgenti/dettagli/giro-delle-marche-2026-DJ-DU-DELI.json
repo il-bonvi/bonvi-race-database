@@ -13,17 +13,18 @@
   "luogo": "Ascoli Piceno, IT",
   "tipo": "corsa_a_tappe",
   "n_tappe": 2,
-  "distanza_km": 108.03,
-  "dislivello_m": 1782,
+  "distanza_km": 191.89,
+  "dislivello_m": 2972,
   "tappe": [
     {
       "numero": 1,
       "nome": "Tappa 1",
       "slug": "giro-delle-marche-S1-2026-DJ-DU-DELI",
       "data": "2026-05-09",
-      "distanza_km": 5.99,
-      "dislivello_m": 85,
-      "disciplina": "Strada"
+      "distanza_km": 89.85,
+      "dislivello_m": 1275.0,
+      "disciplina": "Strada",
+      "giri": 15
     },
     {
       "numero": 2,
@@ -31,7 +32,7 @@
       "slug": "giro-delle-marche-S2-2026-DJ-DU-DELI",
       "data": "2026-05-10",
       "distanza_km": 102.04,
-      "dislivello_m": 1697,
+      "dislivello_m": 1697.0,
       "disciplina": "Strada"
     }
   ],
