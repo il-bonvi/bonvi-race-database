@@ -10,6 +10,7 @@
 
 <script>
   const lang = localStorage.getItem('brd-lang') || 'it';
+  document.documentElement.lang = lang;
   const btnIt = document.getElementById('lang-it') as HTMLElement;
   const btnEn = document.getElementById('lang-en') as HTMLElement;
 
@@ -46,6 +47,9 @@
     line-height: 1;
     transition: all 0.15s;
     opacity: 0.5;
+  }
+  @media (max-width: 768px) {
+    .lang-btn { min-height: 42px; }
   }
   .lang-btn:hover { opacity: 0.8; border-color: var(--text2); }
   .lang-btn.active { opacity: 1; background: var(--bg); box-shadow: 0 1px 3px rgba(0,0,0,0.15); border-color: var(--text2); }
