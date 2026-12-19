@@ -139,7 +139,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   <main class="main">
 
     <div class="topbar">
-      <button class="mobile-menu-btn" id="menu-btn" aria-label="Apri menu">☰</button>
+      <button class="mobile-menu-btn" id="menu-btn" aria-label="Apri menu" aria-expanded="false" aria-controls="sidebar">☰</button>
       <div class="search-wrap">
         <span class="search-icon">⌕</span>
         <input type="text" id="search-input" class="search-input" placeholder="Cerca per nome, luogo..." data-i18n-placeholder="search_placeholder" autocomplete="off" />
@@ -175,8 +175,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
           const isCurrentYear = year === currentYear;
           return (
             <div class={`year-group ${isCurrentYear ? 'expanded' : 'collapsed'}`} data-year={year}>
-              <button class="year-header" data-year-toggle={year}>
-                <span class="year-chevron">▼</span>
+              <button class="year-header" data-year-toggle={year} aria-expanded={isCurrentYear ? 'true' : 'false'}>
+                <span class="year-chevron" aria-hidden="true">▼</span>
                 <span class="year-label"><strong>{year}</strong></span>
                 <span class="year-count">({yearTotalRaces})</span>
               </button>
@@ -185,8 +185,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
                   const isCurrentMonth = isCurrentYear && month === currentMonth;
                   return (
                     <div class="month-group expanded" data-month={monthKey}>
-                      <button class="month-header" data-month-toggle={monthKey}>
-                        <span class="month-chevron">▼</span>
+                      <button class="month-header" data-month-toggle={monthKey} aria-expanded="true">
+                        <span class="month-chevron" aria-hidden="true">▼</span>
                         <span class="month-label" data-i18n-month={month}>{MONTH_NAMES[month]}</span>
                         <span class="month-count">({races.length})</span>
                       </button>
@@ -259,6 +259,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       const isExpanded = group.classList.toggle('expanded');
       group.classList.toggle('collapsed', !isExpanded);
       races.style.display = isExpanded ? 'flex' : 'none';
+      (btn as HTMLElement).setAttribute('aria-expanded', String(isExpanded));
     });
   });
 
@@ -269,6 +270,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       const isExpanded = group.classList.toggle('expanded');
       group.classList.toggle('collapsed', !isExpanded);
       races.style.display = isExpanded ? 'grid' : 'none';
+      (btn as HTMLElement).setAttribute('aria-expanded', String(isExpanded));
     });
   });
 
@@ -467,15 +469,26 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   const overlay = document.getElementById('sidebar-overlay') as HTMLElement;
   const sidebar = document.getElementById('sidebar') as HTMLElement;
 
-  function openDrawer() { sidebar.classList.add('open'); overlay.classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function openDrawer() {
+    sidebar.classList.add('open');
+    overlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    menuBtn?.setAttribute('aria-expanded', 'true');
+  }
   function closeDrawer() {
+    const wasOpen = sidebar.classList.contains('open');
     sidebar.classList.remove('open');
     overlay.classList.remove('open');
     document.body.style.overflow = '';
+    menuBtn?.setAttribute('aria-expanded', 'false');
+    if (wasOpen) menuBtn?.focus();
   }
 
   menuBtn?.addEventListener('click', openDrawer);
   overlay?.addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sidebar.classList.contains('open')) closeDrawer();
+  });
 
   document.querySelectorAll('.sidebar-page-btn').forEach(btn => {
     btn.addEventListener('click', closeDrawer);
