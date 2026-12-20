@@ -398,10 +398,18 @@
                 drawClimbsOnMap();
             } else {
                 document.getElementById('climbs-count').textContent = '(0 salite)';
+                restoreClimbDetailHome();
                 document.getElementById('climbs-list').innerHTML = '';
             }
         }
         
+        // Il dettaglio salita vive dentro la lista mentre e' aperto: prima di svuotarla lo rimetto sopra la sezione
+        function restoreClimbDetailHome() {
+            const el = document.getElementById('climb-detail-chart');
+            const sec = document.getElementById('climbs-section');
+            if (el && sec && el.parentNode !== sec.parentNode) sec.parentNode.insertBefore(el, sec);
+        }
+
         function getDifficultyColor(difficulty) {
             if (difficulty < 75) return '#9aca3c';
             if (difficulty < 150) return '#ffa500';
@@ -418,37 +426,28 @@
             const climbsCount = document.getElementById('climbs-count');
             
             climbsCount.textContent = `(${detectedClimbs.length} ${detectedClimbs.length === 1 ? 'salita' : 'salite'})`;
+            restoreClimbDetailHome();
             climbsList.innerHTML = '';
-            
+
+            // Intestazione colonne (una sola volta, le righe mostrano solo i numeri)
+            const cols = document.createElement('div');
+            cols.className = 'climbs-cols';
+            cols.innerHTML = '<span>#</span><span>Distanza</span><span>D+</span><span>Media</span><span>Max</span><span>Diff.</span>';
+            climbsList.appendChild(cols);
+
             detectedClimbs.forEach((climb, index) => {
                 const card = document.createElement('div');
                 card.className = 'climb-card';
-                
                 const color = getDifficultyColor(climb.difficulty);
-                
+                card.style.setProperty('--d', color);
+
                 card.innerHTML = `
-                    <div class="climb-number">${index + 1}</div>
-                    <div class="climb-difficulty" style="background-color: ${color}">
-                        Diff: ${climb.difficulty.toFixed(0)}
-                    </div>
-                    <div class="climb-stats">
-                        <div class="climb-stat">
-                            <div class="climb-stat-label">Distanza</div>
-                            <div class="climb-stat-value">${climb.distance.toFixed(2)} km</div>
-                        </div>
-                        <div class="climb-stat">
-                            <div class="climb-stat-label">Dislivello</div>
-                            <div class="climb-stat-value">${climb.elevation.toFixed(0)} m</div>
-                        </div>
-                        <div class="climb-stat">
-                            <div class="climb-stat-label">Pendenza Media</div>
-                            <div class="climb-stat-value">${climb.avgGrade.toFixed(1)}%</div>
-                        </div>
-                        <div class="climb-stat">
-                            <div class="climb-stat-label">Pendenza Max</div>
-                            <div class="climb-stat-value">${climb.maxGrade.toFixed(1)}%</div>
-                        </div>
-                    </div>
+                    <span class="climb-number">${String(index + 1).padStart(2, '0')}</span>
+                    <span class="climb-cell">${climb.distance.toFixed(2)}<span class="u">km</span></span>
+                    <span class="climb-cell">${climb.elevation.toFixed(0)}<span class="u">m</span></span>
+                    <span class="climb-cell">${climb.avgGrade.toFixed(1)}<span class="u">%</span></span>
+                    <span class="climb-cell">${climb.maxGrade.toFixed(1)}<span class="u">%</span></span>
+                    <span class="climb-diff" style="color: ${color}">${climb.difficulty.toFixed(0)}</span>
                 `;
                 
                 card.addEventListener('pointerenter', (ev) => {
@@ -484,11 +483,18 @@
                     // Highlight this card
                     card.classList.add('highlighted');
                     
-                    // Mostra la card PRIMA di disegnare, così clientWidth è corretto
-                    document.getElementById('climb-detail-chart').classList.add('active');
+                    // Il dettaglio si espande sotto la riga cliccata; mostralo PRIMA di disegnare, così clientWidth è corretto
+                    const detailEl = document.getElementById('climb-detail-chart');
+                    card.after(detailEl);
+                    detailEl.classList.add('active');
                     
                     // Draw the detail chart for this climb
                     drawClimbDetailChart(climb, index, sections);
+
+                    // Desktop: porta in vista il dettaglio appena aperto, se finisce sotto il bordo dello schermo
+                    if (window.innerWidth > 768) {
+                        setTimeout(() => detailEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 150);
+                    }
 
                     // Auto-scroll to chart on mobile
                     if (window.innerWidth <= 768) {
@@ -952,7 +958,8 @@
                         );
                     }
                 });
-                slider.addEventListener('wheel', (e) => {
+                // Rotella attiva su tutto il controllo (etichetta, slider, valore), non solo sul pallino
+                (slider.parentElement || slider).addEventListener('wheel', (e) => {
                     e.preventDefault();
                     const delta = e.deltaY < 0 ? 1 : -1;
                     const newVal = Math.min(slider.max, Math.max(slider.min, parseInt(slider.value) + delta));

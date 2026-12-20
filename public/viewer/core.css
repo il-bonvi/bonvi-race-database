@@ -35,14 +35,6 @@
             color: #fc5200;
         }
 
-        
-        .stats-row {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 0.3rem;
-            margin-bottom: 0.4rem;
-        }
-
         .top-controls-row {
             display: flex;
             gap: 1rem;
@@ -54,36 +46,6 @@
         .top-controls-row .sv-hint {
             flex: 1 1 360px;
             min-width: 260px;
-        }
-
-        .stat-card {
-            background: white;
-            padding: 0.75rem 1rem;
-            border-radius: 8px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-        }
-
-        
-        .stat-label {
-            color: #6b7280;
-            font-size: 0.8rem;
-            font-weight: 500;
-            text-transform: uppercase;
-            margin-bottom: 0.5rem;
-        }
-
-        
-        .stat-value {
-            font-size: 1.75rem;
-            font-weight: 700;
-        }
-
-        
-        .stat-unit {
-            font-size: 1rem;
-            color: #6b7280;
-            font-weight: 400;
-            margin-left: 0.25rem;
         }
 
         
@@ -742,11 +704,6 @@
 
     @media (max-width: 768px) {
             .container { padding: 0.3rem; }
-            .stats-row { grid-template-columns: repeat(3, 1fr); gap: 0.25rem; margin-bottom: 0.3rem; }
-            .stat-card { padding: 0.5rem 0.6rem; }
-            .stat-label { font-size: 0.65rem; margin-bottom: 0.2rem; }
-            .stat-value { font-size: 1.2rem; }
-            .stat-unit  { font-size: 0.75rem; }
             .top-controls-row { margin-bottom: 0.4rem; }
             .top-controls-row .sv-hint { min-width: 0; flex-basis: 100%; }
             #map { height: 55vw; min-height: 220px; max-height: 350px; }
@@ -819,4 +776,119 @@
 
         footer a:hover {
             color: #fc5200;
+        }
+
+        /* ── Statistiche in alto: stile "telemetria" ─────────────────────────
+           Nessuna card: colonne con filetto colorato, un colore per metrica.
+           Dimensione dei numeri: --stat-size. Colori: --c nelle classi .m-* */
+        .stats-row {
+            --stat-size: 2.15rem;
+            display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+            gap: 1.75rem; margin: 0.35rem 0 0.8rem;
+        }
+        .stat-card { --c: #16181d; background: none; box-shadow: none; border-radius: 0; border-top: 3px solid var(--c); padding: 0.5rem 0 0; }
+        .m-length { --c: #2563eb; }
+        .m-time { --c: #7c3aed; }
+        .m-gain { --c: #fc5200; }
+        .m-alt { --c: #0d9488; }
+        .m-laps { --c: #db2777; }
+        .stat-label {
+            display: flex; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.3rem;
+            font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.68rem; font-weight: 500;
+            letter-spacing: 0.08em; text-transform: uppercase; color: var(--c);
+        }
+        .stat-label-note { color: #7a7f87; white-space: nowrap; }
+        .stat-value {
+            font-family: 'Barlow Condensed', 'Inter', sans-serif; font-size: var(--stat-size); font-weight: 600;
+            line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap;
+        }
+        .stat-unit { font-size: 0.45em; font-weight: 500; color: #7a7f87; margin-left: 0.25rem; }
+        .stat-sep { font-weight: 500; color: #7a7f87; margin: 0 0.3em; }
+        #stat-min-alt .stat-unit { display: none; }
+        .stat-range { position: relative; height: 3px; margin-top: 0.45rem; background: color-mix(in srgb, var(--c) 22%, white); }
+        .stat-range i { position: absolute; left: 50%; top: -4px; width: 2px; height: 11px; background: #16181d; }
+        @media (max-width: 1200px) { .stats-row { --stat-size: 1.85rem; gap: 1.25rem; } }
+        @media (max-width: 768px) {
+            .stats-row { --stat-size: 1.65rem; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem 1rem; margin: 0.3rem 0 0.6rem; }
+            .stat-card { border-top-width: 2px; padding-top: 0.4rem; }
+            .stat-label { font-size: 0.62rem; margin-bottom: 0.25rem; }
+            .stat-range { margin-top: 0.4rem; }
+        }
+
+        /* ── Restyle "telemetria": resto della pagina (blocco isolato, facile da togliere) ── */
+        body { background: #fbfaf7; }
+        .panel, .climbs-section, .climb-detail-chart { border-radius: 2px; box-shadow: none; border: 1px solid #e7e5df; border-top: 3px solid #16181d; margin-bottom: 0; }
+        .panel.elev-sticky.is-stuck { border-radius: 0 0 2px 2px; }
+
+        /* Didascalia dei pannelli (mappa, profilo) */
+        .panel-cap {
+            display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+            padding: 0.35rem 0.75rem; background: #fff; border-bottom: 1px solid #e7e5df;
+            font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.66rem; font-weight: 500;
+            letter-spacing: 0.08em; text-transform: uppercase; color: #16181d;
+        }
+        .panel-cap span:last-child { color: #7a7f87; }
+
+        /* Riga comandi: una sola riga con filetto */
+        .top-controls-row { gap: 1.1rem; align-items: baseline; padding: 0.35rem 0.1rem 0.5rem; border-bottom: 1px solid #16181d; margin-bottom: 0.6rem; }
+        .top-controls-row .sv-hint { background: none; border: 0; padding: 0; margin: 0; text-align: left; font-size: 0.76rem; color: #7a7f87; }
+        .top-controls-row .sv-hint::before {
+            content: "Street View"; margin-right: 0.7rem; color: #fc5200;
+            font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.66rem; font-weight: 500;
+            letter-spacing: 0.08em; text-transform: uppercase;
+        }
+        .speed-control { display: flex; align-items: baseline; gap: 0.5rem; white-space: nowrap; }
+        .speed-label, .speed-unit {
+            font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.66rem; font-weight: 500;
+            letter-spacing: 0.08em; text-transform: uppercase; color: #7a7f87;
+        }
+        .speed-input {
+            width: 3.9rem; padding: 0 0.1rem 0 0.2rem; border: 0; border-bottom: 2px solid #fc5200; border-radius: 0; background: transparent;
+            font-family: 'Barlow Condensed', 'Inter', sans-serif; font-size: 1.3rem; font-weight: 600; line-height: 1.1;
+            text-align: left; color: #16181d; font-variant-numeric: tabular-nums;
+        }
+
+        /* Elenco salite: tabella a righe (intestazione colonne una sola volta) */
+        .climbs-header { background: none; padding: 0.55rem 0.9rem; border-bottom: 1px solid #e7e5df; }
+        .climbs-title { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.72rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+        .climbs-list { grid-template-columns: 1fr; gap: 0; padding: 0 0.9rem 0.4rem; }
+        .climbs-cols, .climb-card {
+            display: grid; grid-template-columns: 2.2rem repeat(4, minmax(0, 1fr)) 3.2rem; align-items: center; column-gap: 0.5rem;
+        }
+        .climbs-cols {
+            padding: 0.45rem 0 0.3rem 0.7rem; border-bottom: 1px solid #16181d; color: #7a7f87;
+            font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.62rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+        }
+        .climbs-cols span:last-child, .climb-diff { text-align: right; }
+        .climb-card { border: 0; border-bottom: 1px solid #e7e5df; border-radius: 0; padding: 0.4rem 0 0.4rem 0.7rem; background: transparent; transition: background 0.15s; }
+        .climb-card::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; background: var(--d, #9ca3af); }
+        .climb-card:hover { background: #fff5ee; box-shadow: none; transform: none; border-color: #e7e5df; }
+        .climb-card.highlighted { background: #fff0e6; box-shadow: inset 0 0 0 1px #fc5200; border-color: #fc5200; }
+        .climb-number { position: static; width: auto; height: auto; background: none; border-radius: 0; color: #fc5200; display: block; }
+        .climb-number, .climb-cell, .climb-diff { font-family: 'Barlow Condensed', 'Inter', sans-serif; font-weight: 600; font-size: 1.2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+        .climb-cell .u { font-size: 0.62em; font-weight: 500; color: #7a7f87; margin-left: 2px; }
+        /* Dettaglio salita: si apre sotto la riga cliccata, barra bassa */
+        .climbs-list .climb-detail-chart { margin: 0.35rem 0 0.5rem; border-top: 3px solid #fc5200; }
+        .climb-detail-header { padding: 0.15rem 0.75rem; gap: 1rem; background: #fff; border-bottom: 1px solid #e7e5df; }
+        .climb-detail-title { font-size: 0.8rem; font-weight: 600; line-height: 1.2; }
+        .climb-detail-controls { gap: 0.6rem; }
+        .slider-container { gap: 0.4rem; }
+        .slider-label { font-size: 0.7rem; }
+        /* Area utile dello slider alta 22 px (binario disegnato a parte, sottile): la rotella funziona su tutta la lunghezza */
+        .sections-slider { width: 110px; height: 22px; background: transparent; cursor: pointer; }
+        .sections-slider::-webkit-slider-runnable-track { height: 3px; background: #d1d5db; border-radius: 2px; }
+        .sections-slider::-moz-range-track { height: 3px; background: #d1d5db; border-radius: 2px; }
+        .sections-slider::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -4.5px; }
+        .sections-slider::-moz-range-thumb { width: 12px; height: 12px; }
+        #smoothing-slider { height: 22px; cursor: pointer; }
+        .slider-value { font-size: 0.75rem; min-width: 22px; }
+        .climb-detail-close { font-size: 1rem; line-height: 1; padding: 0 0.3rem; }
+
+        @media (max-width: 768px) {
+            .climb-detail-header { padding: 0.2rem 0.6rem; gap: 0.3rem 0.75rem; }
+            #elev-panel .panel-cap { display: none; }
+            .climbs-list { padding: 0 0.6rem 0.3rem; }
+            .climbs-cols, .climb-card { grid-template-columns: 1.8rem repeat(4, minmax(0, 1fr)) 2.6rem; column-gap: 0.3rem; }
+            .climbs-cols { font-size: 0.56rem; letter-spacing: 0.05em; }
+            .climb-number, .climb-cell, .climb-diff { font-size: 1.05rem; }
         }

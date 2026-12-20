@@ -26,6 +26,16 @@
                 `${Math.round(statsSource.minElevation)}<span class="stat-unit">m</span>`;
             document.getElementById('stat-avg-alt').innerHTML = 
                 `${Math.round(statsSource.avgElevation)}<span class="stat-unit">m</span>`;
+
+            // Posizione della media sulla barra dell'intervallo min-max
+            const avgMark = document.getElementById('stat-alt-avgpos');
+            if (avgMark) {
+                const altSpan = statsSource.maxElevation - statsSource.minElevation;
+                const avgPct = altSpan > 0 ? (statsSource.avgElevation - statsSource.minElevation) / altSpan * 100 : 50;
+                avgMark.style.left = Math.max(0, Math.min(100, Math.round(avgPct * 10) / 10)) + '%';
+            }
+            const capRange = document.getElementById('elev-cap-range');
+            if (capRange) capRange.textContent = `${Math.round(statsSource.minElevation)} – ${Math.round(statsSource.maxElevation)} m`;
             
             // Se è Tipo pista oppure >= 2 laps, mostra le card e i valori dei lap
             if (numLaps >= 2 || isTrackFormat) {

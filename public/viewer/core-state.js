@@ -38,7 +38,8 @@ let map;
             const slider = document.getElementById('smoothing-slider');
             if (slider) {
                 slider.value = _smoothingWindow;
-                slider.addEventListener('wheel', (e) => {
+                // Rotella attiva su tutto il controllo (etichetta, slider, valore), non solo sul pallino
+                (slider.parentElement || slider).addEventListener('wheel', (e) => {
                     e.preventDefault();
                     const delta = e.deltaY < 0 ? 1 : -1;
                     updateSmoothing(_smoothingWindow + delta);

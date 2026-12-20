@@ -29,26 +29,13 @@
             white-space: nowrap;
             margin-left: 0.25rem;
         }
-
-        .download-gpx-btn {
-            border: 1px solid #d1d5db;
-            border-radius: 4px;
-            background: #ffffff;
-            color: #1a1a1a;
-            font-family: 'Inter', sans-serif;
-            font-size: 0.85rem;
-            font-weight: 600;
-            padding: 6px 10px;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            white-space: nowrap;
-        }
-
-        .download-gpx-btn:hover {
-            border-color: #fc5200;
-            color: #fc5200;
-            background: #fff7ed;
-        }
+    .download-gpx-btn {
+        border: 1px solid #16181d; border-radius: 0; background: transparent; color: #16181d; cursor: pointer;
+        font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.66rem; font-weight: 500;
+        letter-spacing: 0.08em; text-transform: uppercase; padding: 0.4rem 0.7rem; white-space: nowrap;
+        transition: background 0.15s, color 0.15s;
+    }
+    .download-gpx-btn:hover { background: #16181d; color: #fff; }
 
         .download-gpx-btn:active {
             transform: translateY(1px);
