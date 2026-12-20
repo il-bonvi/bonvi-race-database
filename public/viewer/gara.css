@@ -1,0 +1,49 @@
+        .laps-visualizer {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            white-space: nowrap;
+        }
+
+        .laps-visualizer label {
+            font-size: 0.85rem;
+            color: #6b7280;
+            font-weight: 400;
+            white-space: nowrap;
+        }
+
+        .laps-visualizer select {
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            background: #fff;
+            color: #1a1a1a;
+            font-size: 0.85rem;
+            padding: 4px 6px;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+        }
+
+        .laps-visualizer-note {
+            font-size: 0.8rem;
+            color: #6b7280;
+            white-space: nowrap;
+            margin-left: 0.25rem;
+        }
+    .download-gpx-btn {
+        border: 1px solid #16181d; border-radius: 0; background: transparent; color: #16181d; cursor: pointer;
+        font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.66rem; font-weight: 500;
+        letter-spacing: 0.08em; text-transform: uppercase; padding: 0.4rem 0.7rem; white-space: nowrap;
+        transition: background 0.15s, color 0.15s;
+    }
+    .download-gpx-btn:hover { background: #16181d; color: #fff; }
+
+        .download-gpx-btn:active {
+            transform: translateY(1px);
+        }
+
+    @media (max-width: 768px) {
+            .laps-visualizer { width: 100%; justify-content: space-between; flex-wrap: wrap; }
+            .laps-visualizer-note { width: 100%; white-space: normal; }
+    }
+
+    .load-error { padding: 1.5rem 1rem; text-align: center; }
