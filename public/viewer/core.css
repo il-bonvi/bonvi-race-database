@@ -1,0 +1,822 @@
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f8f9fa;
+            color: #1a1a1a;
+            overflow-x: hidden;
+        }
+
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0.5rem;
+        }
+
+        
+        header {
+            background: white;
+            padding: 0.75rem 1.25rem;
+            border-radius: 8px;
+            margin-bottom: 0.4rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        
+        h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #fc5200;
+        }
+
+        
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 0.3rem;
+            margin-bottom: 0.4rem;
+        }
+
+        .top-controls-row {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            margin-bottom: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .top-controls-row .sv-hint {
+            flex: 1 1 360px;
+            min-width: 260px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        
+        .stat-label {
+            color: #6b7280;
+            font-size: 0.8rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            margin-bottom: 0.5rem;
+        }
+
+        
+        .stat-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+        }
+
+        
+        .stat-unit {
+            font-size: 1rem;
+            color: #6b7280;
+            font-weight: 400;
+            margin-left: 0.25rem;
+        }
+
+        
+        .panel {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            overflow: hidden;
+            margin-bottom: 0.4rem;
+        }
+
+        
+        .panel-header {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid #e5e7eb;
+            background: #f9fafb;
+        }
+
+        
+        .panel-title {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        
+        #map {
+            height: 450px;
+            width: 100%;
+        }
+
+        
+
+        
+        .gradient-legend {
+            display: flex;
+            gap: 1rem;
+            padding: 1rem 1.25rem;
+            background: #f9fafb;
+            border-top: 1px solid #e5e7eb;
+            font-size: 0.85rem;
+            align-items: center;
+        }
+
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        
+        .legend-color {
+            width: 200px;
+            height: 20px;
+            border-radius: 3px;
+        }
+
+        
+        #elevation-chart {
+            position: relative;
+            background: #ffffff;
+            width: 100%;
+            box-sizing: border-box;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            -webkit-touch-callout: none;
+            /* aspect-ratio: forza altezza proporzionale alla larghezza, no spazio vuoto */
+            aspect-ratio: 900 / 290;
+        }
+
+        /* Map style switcher */
+        .map-style-picker {
+            display: flex;
+            gap: 2px;
+            background: rgba(255,255,255,0.88);
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            padding: 2px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+        }
+
+        .map-style-picker button {
+            background: none;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 11px;
+            line-height: 1;
+            padding: 2px 4px;
+            opacity: 0.5;
+            transition: opacity 0.15s;
+        }
+
+        .map-style-picker button:hover { opacity: 0.8; }
+
+        .map-style-picker button.active { opacity: 1; background: rgba(0,0,0,0.08); }
+
+        .tiles-invert {
+            filter: invert(100%) hue-rotate(180deg) brightness(0.95) contrast(0.9) !important;
+        }
+
+        #elevation-chart svg text {
+            fill: #6b7280;
+        }
+
+        #elevation-chart svg .domain {
+            stroke: #d1d5db;
+        }
+
+        #elevation-chart svg .tick line {
+            stroke: #d1d5db;
+        }
+
+        
+        .elevation-div .grid-y line,
+        .elevation-div .grid-x line {
+            stroke: #e5e7eb;
+        }
+
+        
+        #data-content {
+            display: none;
+        }
+
+        /* ── Altimetria fissa in alto durante lo scroll ── */
+        /* Contiene gli z-index interni di Leaflet, così la mappa passa sempre SOTTO l'altimetria fissa */
+        #map { position: relative; z-index: 0; }
+
+        .panel.elev-sticky {
+            position: sticky;
+            top: 0;
+            z-index: 900;
+            transition: box-shadow 0.25s ease, border-radius 0.25s ease;
+        }
+
+        .panel.elev-sticky.is-stuck {
+            box-shadow: 0 8px 20px rgba(0,0,0,0.20);
+            border-radius: 0 0 8px 8px;
+        }
+
+        /* Altezza massima del grafico = 50% dell'altezza finestra (su schermi bassi lascia spazio allo scroll) */
+        #elevation-chart {
+            max-width: calc(50vh * 900 / 290);
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        /* Quando si scrolla a un elemento (es. dettaglio salita) non finisce sotto l'altimetria fissa */
+        #climb-detail-chart, #climbs-section { scroll-margin-top: calc(var(--elev-sticky-h, 0px) + 8px); }
+
+        .climbs-section.is-empty .climbs-header { border-bottom: none; }
+
+        /* Climb Detection Styles */
+        .climbs-section {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 0.4rem;
+            overflow: hidden;
+        }
+
+        .climbs-header {
+            padding: 1rem 1.25rem;
+            background: #f9fafb;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .climbs-title {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .climbs-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1rem;
+            padding: 1.25rem;
+        }
+
+        .climb-card {
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .climb-card:hover {
+            border-color: #fc5200;
+            box-shadow: 0 2px 8px rgba(252, 82, 0, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .climb-card.highlighted {
+            border-color: #fc5200;
+            box-shadow: 0 2px 12px rgba(252, 82, 0, 0.2);
+        }
+
+        .climb-number {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            background: #fc5200;
+            color: white;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+
+        .climb-difficulty {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            margin-bottom: 0.75rem;
+            color: white;
+        }
+
+        .climb-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+        }
+
+        .climb-stat {
+            font-size: 0.85rem;
+        }
+
+        .climb-stat-label {
+            color: #6b7280;
+            font-size: 0.75rem;
+        }
+
+        .climb-stat-value {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .no-climbs {
+            padding: 2rem;
+            text-align: center;
+            color: #6b7280;
+        }
+
+        /* ── Climb Params Panel ── */
+        .climbs-params-btn {
+            background: none;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            padding: 4px 10px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            color: #6b7280;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.15s;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .climbs-params-btn:hover {
+            border-color: #fc5200;
+            color: #fc5200;
+        }
+
+        .climbs-params-panel {
+            display: none;
+            padding: 1rem 1.25rem;
+            background: #f9fafb;
+            border-bottom: 1px solid #e5e7eb;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+
+        .climbs-params-panel.open {
+            display: flex;
+        }
+
+        .params-help-link {
+            display: block;
+            flex: 1 1 100%;
+            font-size: 0.8rem;
+            color: #6b7280;
+            text-decoration: none;
+            margin-bottom: 0.25rem;
+        }
+
+        .params-help-link:hover { color: #d4401a; text-decoration: underline; }
+
+        .param-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 130px;
+        }
+
+        .param-label {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .param-input {
+            width: 100%;
+            padding: 5px 8px;
+            font-size: 0.88rem;
+            border: 1px solid #d1d5db;
+            border-radius: 5px;
+            font-family: 'Inter', sans-serif;
+            background: white;
+            color: #1a1a1a;
+            transition: border-color 0.15s;
+        }
+
+        .param-input:focus {
+            outline: none;
+            border-color: #fc5200;
+        }
+
+        .param-hint {
+            font-size: 0.68rem;
+            color: #9ca3af;
+        }
+
+        .params-apply-btn {
+            padding: 6px 16px;
+            background: #fc5200;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            transition: background 0.15s;
+            align-self: flex-end;
+        }
+
+        .params-apply-btn:hover { background: #e04800; }
+
+        .params-reset-btn {
+            padding: 6px 12px;
+            background: white;
+            color: #6b7280;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 0.88rem;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.15s;
+            align-self: flex-end;
+        }
+
+        .params-reset-btn:hover { border-color: #6b7280; color: #1a1a1a; }
+
+        .difficulty-legend {
+            padding: 1rem 1.25rem;
+            border-top: 1px solid #e5e7eb;
+            background: #f9fafb;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            font-size: 0.8rem;
+        }
+
+        .difficulty-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .difficulty-legend-color {
+            width: 30px;
+            height: 16px;
+            border-radius: 3px;
+        }
+
+        /* Mini elevation chart for selected climb */
+        .climb-detail-chart {
+            display: none;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 0.4rem;
+        }
+
+        .climb-detail-chart.active {
+            display: block;
+        }
+
+        .climb-detail-header {
+            padding: 1rem 1.25rem;
+            background: #f9fafb;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 2rem;
+        }
+
+        .climb-detail-title {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .climb-detail-controls {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .slider-label {
+            font-size: 0.85rem;
+            color: #6b7280;
+            white-space: nowrap;
+        }
+
+        .sections-slider {
+            width: 150px;
+            height: 6px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: #d1d5db;
+            border-radius: 3px;
+            outline: none;
+        }
+
+        .sections-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #fc5200;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .sections-slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            background: #fc5200;
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+        }
+
+        .slider-value {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #fc5200;
+            min-width: 30px;
+            text-align: center;
+        }
+
+        .climb-detail-close {
+            cursor: pointer;
+            color: #6b7280;
+            font-size: 1.2rem;
+            font-weight: bold;
+            padding: 0 0.5rem;
+        }
+
+        .climb-detail-close:hover {
+            color: #fc5200;
+        }
+
+        #climb-detail-svg {
+            width: 100%;
+            height: 220px;
+            display: block;
+        }
+
+        /* ── Layout wrapper per push ── */
+        #app-layout {
+            display: flex;
+            transition: none;
+            width: 100%;
+        }
+
+        #main-content {
+            flex: 1;
+            min-width: 0;
+            transition: all 0.35s cubic-bezier(0.4,0,0.2,1);
+        }
+
+        /* ── Street View Side Panel ── */
+        #sv-panel {
+            display: none;
+            width: 0;
+            min-width: 0;
+            overflow: hidden;
+            flex-shrink: 0;
+            transition: width 0.35s cubic-bezier(0.4,0,0.2,1);
+            background: white;
+            box-shadow: -4px 0 24px rgba(0,0,0,0.18);
+            flex-direction: column;
+            font-family: 'Inter', sans-serif;
+            height: 100vh;
+            position: sticky;
+            top: 0;
+        }
+
+        #sv-panel.open {
+            display: flex;
+            width: 420px;
+            min-width: 420px;
+        }
+
+        #sv-panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 16px;
+            background: #1a1a1a;
+            color: white;
+            flex-shrink: 0;
+        }
+
+        #sv-panel-header h3 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #sv-close {
+            background: none;
+            border: none;
+            color: #9ca3af;
+            font-size: 1.4rem;
+            cursor: pointer;
+            line-height: 1;
+            padding: 0 4px;
+            transition: color 0.2s;
+        }
+
+        #sv-close:hover { color: white; }
+
+        #sv-minimap {
+            width: 100%;
+            height: 260px;
+            flex-shrink: 0;
+        }
+
+        #sv-info {
+            padding: 16px;
+            border-bottom: 1px solid #e5e7eb;
+            flex-shrink: 0;
+        }
+
+        #sv-coords {
+            font-size: 0.75rem;
+            color: #9ca3af;
+            margin-bottom: 10px;
+            font-family: monospace;
+        }
+
+        #sv-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .sv-stat {
+            background: #f9fafb;
+            border-radius: 6px;
+            padding: 8px 10px;
+            text-align: center;
+        }
+
+        .sv-stat-label {
+            font-size: 0.65rem;
+            color: #6b7280;
+            text-transform: uppercase;
+            font-weight: 500;
+            margin-bottom: 2px;
+        }
+
+        .sv-stat-value {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #1a1a1a;
+        }
+
+        #sv-open-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 12px;
+            background: #fc5200;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background 0.2s;
+        }
+
+        #sv-open-btn:hover { background: #e04800; }
+
+        #sv-hint {
+            padding: 12px 16px;
+            background: #fff7ed;
+            border-top: 1px solid #fed7aa;
+            font-size: 0.78rem;
+            color: #92400e;
+            flex-shrink: 0;
+        }
+
+        #sv-gradient-bar {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .sv-gradient-title {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 10px;
+        }
+
+        #sv-gradient-chart {
+            width: 100%;
+            height: 100px;
+        }
+
+    @media (max-width: 768px) {
+            .container { padding: 0.3rem; }
+            .stats-row { grid-template-columns: repeat(3, 1fr); gap: 0.25rem; margin-bottom: 0.3rem; }
+            .stat-card { padding: 0.5rem 0.6rem; }
+            .stat-label { font-size: 0.65rem; margin-bottom: 0.2rem; }
+            .stat-value { font-size: 1.2rem; }
+            .stat-unit  { font-size: 0.75rem; }
+            .top-controls-row { margin-bottom: 0.4rem; }
+            .top-controls-row .sv-hint { min-width: 0; flex-basis: 100%; }
+            #map { height: 55vw; min-height: 220px; max-height: 350px; }
+            .gradient-legend { padding: 0.5rem 0.75rem; font-size: 0.75rem; flex-wrap: wrap; gap: 0.5rem; }
+            .climbs-list { grid-template-columns: 1fr; padding: 0.75rem; }
+            .climbs-header, .difficulty-legend { padding: 0.75rem; }
+            .climb-detail-header { flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem; }
+            .climb-detail-chart { max-height: calc(100vh - 450px); overflow-y: auto; }
+            #climb-detail-svg { height: 220px; }
+            #app-layout { flex-direction: column; }
+            #sv-panel {
+                position: fixed !important;
+                top: 0; left: 0; right: 0; bottom: 0;
+                width: 100% !important;
+                min-width: 0 !important;
+                height: 100dvh !important;
+                z-index: 9999;
+                transform: translateY(100%);
+                transition: transform 0.35s cubic-bezier(0.4,0,0.2,1) !important;
+                display: flex !important;
+            }
+            #sv-panel.open { transform: translateY(0); }
+            #sv-minimap { height: 200px; }
+            #sv-hint { font-size: 0.72rem; padding: 8px 12px; }
+            #mobile-sv-hint { display: block !important; }
+    }
+
+    @media (min-width: 769px) {
+ #mobile-sv-hint { display: none !important; }
+    }
+
+        #mobile-sv-hint { display: none; }
+
+        .sv-hint {
+            display: none;
+            text-align: center;
+            font-size: 0.82rem;
+            color: #2c3e57;
+            background: #f3f4f6;
+            border-left: 3px solid #fc5200;
+            padding: 8px 16px;
+            margin: 8px 16px 4px;
+            border-radius: 4px;
+            font-family: 'Inter', sans-serif;
+            line-height: 1.5;
+        }
+
+    @media (min-width: 769px) {
+            .sv-hint { display: block; }
+    }
+
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #9ca3af;
+            margin-top: 8px;
+            font-size: 0.8rem;
+            font-family: 'Inter', sans-serif;
+            width: 100%;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        footer a {
+            color: #9ca3af;
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.2s;
+        }
+
+        footer a:hover {
+            color: #fc5200;
+        }

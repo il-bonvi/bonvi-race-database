@@ -5,7 +5,7 @@ Sito Astro su GitHub Pages + generatori Python con GUI (tkinter) per il database
 - `gare-sorgenti/{dettagli,gpx}` JSON gare/tracce (~258 file)
 - `generator/` gestisci_gare.py (GUI), race_utils.py, genera_report.py
 - `src/pages` (index, archivio, bmap, campionati, come-rilevate-salite, faq, progetto, contattami), `src/pages/gare/[slug].astro`, `src/components`, `src/layouts/Base.astro`, `src/lib/gare.js`
-- `public/` gara.html (**importante: non rimuovere né riscrivere**), gare-index.json
+- `public/` gara.html (guscio ~270 righe: **importante, non rimuovere**; logica e stile in `public/viewer/`), `public/viewer/` (core-*.js + core.css condivisi con la repo standalone dell'index.html; gara.js + gara.css solo BRD), gare-index.json
 - `.github/workflows/deploy.yml`, `info/`, `changelogs/` + `.git` (gestiti dall'utente)
 
 ## Comandi
@@ -21,7 +21,7 @@ GPX → race_utils.py → JSON in gare-sorgenti → deploy copia in public/gare-
 - [slug].astro (1407): frontmatter 1-260, style 309-870, script 871, 1149
 - bmap.astro (1349): frontmatter 1-195, script 318-1246, style 1246
 - come-rilevate-salite.astro (868): script 191-719, style 719
-- gara.html (3637): style 33-1106, script 1107-fine (getDisplayData 1365, drawClimbsOnMap 3090)
+- public/viewer/ (ex monolite gara.html): core-state (stato, smoothing), core-data (LTTB, getDisplayData, processRoute → hook showRoute), core-stats (updateStats), core-map (initMap), core-streetview, core-elevation (buildElevationChart), core-climbs (rilevamento salite, UI, dettaglio, drawClimbsOnMap); gara.js (giri, Scarica GPX, caricamento ?gara=slug, showRoute); gara.css (giri, Scarica GPX, #load-error). Caricati in ordine da gara.html con ?v= di cache busting. I core-*.js e core.css vanno tenuti identici alla repo standalone (index.html + standalone.js/css)
 - gare.js (410): countryFlagCode 196, prove 295-364, paeseNome 316
 
 ## Sync
