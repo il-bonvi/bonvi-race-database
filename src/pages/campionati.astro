@@ -10,6 +10,7 @@
 //    delle prove, i totali e una mappa con tutti i percorsi.
 import Base from '../layouts/Base.astro';
 import LangSwitcher from '../components/LangSwitcher.astro';
+import Sidebar from '../components/Sidebar.astro';
 import {
   formatDistanza, formatDislivello, formatData, formatDateRange, dateRange,
   disciplinaIcon, formatCategoria, provaColor, provaDashArray, genereShade,
@@ -47,8 +48,16 @@ function polyline(g: any): [number, number][] {
 
 const flagSrc = (code: string | null) => (code ? `https://flagcdn.com/w40/${code}.png` : null);
 
+// ── Helper di visualizzazione ────────────────────────────────────────────────
+const dayLabel = (iso: string) => {
+  const t = new Date(iso).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const dispKm = (p: any) => Number((p.disciplina === 'Tipo pista' ? p.base_km : p.distanza_km) || 0);
+const dispEl = (p: any) => Number((p.disciplina === 'Tipo pista' ? p.base_elev : p.dislivello_m) || 0);
+
 // ── NAT Champ: raggruppa le prove per (paese, anno) ──────────────────────────
-type Edition = { key: string; paese: string; anno: number; prove: any[]; km: number; elev: number };
+type Edition = { key: string; paese: string; anno: number; prove: any[]; km: number; elev: number; range?: string; maxKm?: number; maxEl?: number; days?: any[] };
 const natMap = new Map<string, Edition>();
 for (const g of all.filter(isNatChamp)) {
   const paese = (g.paese || countryFlagCode(g.luogo) || '').toLowerCase();
@@ -81,6 +90,29 @@ for (const ed of editions) {
   ed.prove.sort((a, b) => new Date(a.data).getTime() - new Date(b.data).getTime());
   ed.km = ed.prove.reduce((s, p) => s + (Number(p.distanza_km) || 0), 0);
   ed.elev = ed.prove.reduce((s, p) => s + (Number(p.dislivello_m) || 0), 0);
+
+  // Intervallo date, valori mostrati (per le prove "Tipo pista" vale il giro base) e barre di confronto
+  const first = ed.prove[0].data, last = ed.prove[ed.prove.length - 1].data;
+  ed.range = formatDateRange({ start: first, end: last === first ? null : last });
+  ed.maxKm = Math.max(1, ...ed.prove.map(dispKm));
+  ed.maxEl = Math.max(1, ...ed.prove.map(dispEl));
+  for (const p of ed.prove) {
+    const kmV = dispKm(p), elV = dispEl(p);
+    p.kmTxt = kmV ? kmV.toFixed(1) : null;
+    p.kmPct = kmV ? Math.max(3, Math.round((kmV / ed.maxKm!) * 100)) : 0;
+    p.kmUnit = p.disciplina === 'Tipo pista' ? 'km / lap' : 'km';
+    p.elTxt = elV ? String(Math.round(elV)) : null;
+    p.elPct = elV ? Math.max(3, Math.round((elV / ed.maxEl!) * 100)) : 0;
+  }
+  // Raggruppo le prove per giorno (le prove sono gia' in ordine cronologico)
+  ed.days = [];
+  for (const p of ed.prove) {
+    const iso = String(p.data).slice(0, 10);
+    let d = ed.days.find((x) => x.iso === iso);
+    if (!d) { d = { iso, prove: [], luoghi: [] }; ed.days.push(d); }
+    d.prove.push(p);
+    if (p.luogo && !d.luoghi.includes(p.luogo)) d.luoghi.push(p.luogo);
+  }
 }
 editions.sort((a, b) => b.anno - a.anno || paeseNome(a.paese).localeCompare(paeseNome(b.paese)));
 
@@ -108,23 +140,19 @@ const europei  = contenitori('Europeo');
 ---
 
 <Base title="Campionati — BRD Race Database">
-<div class="page">
+<div class="layout">
 
-  <header class="topbar">
-    <a href={`${base}/`} class="brand" aria-label="Home">
-      <span class="brand-mark">BRD</span>
-      <span class="brand-name">Race Database</span>
-    </a>
-    <nav class="topnav">
-      <a href={`${base}/`} data-i18n="nav_upcoming">Prossime Gare</a>
-      <a href={`${base}/archivio`} data-i18n="nav_archive">Archivio</a>
-      <a href={`${base}/bmap`} data-i18n="nav_bmap">BMAP</a>
-      <a href={`${base}/campionati`} class="active" data-i18n="nav_champs">Campionati</a>
-    </nav>
-    <LangSwitcher />
-  </header>
+  <Sidebar current="campionati" />
 
-  <main class="content">
+  <main class="main">
+
+    <div class="topbar">
+      <button class="mobile-menu-btn" id="menu-btn" aria-label="Apri menu" aria-expanded="false" aria-controls="sidebar">☰</button>
+      <div class="topbar-spacer"></div>
+      <LangSwitcher />
+    </div>
+
+    <div class="content">
     <h1 class="page-title" data-i18n="champs_title">Campionati</h1>
     <p class="page-sub" data-i18n="champs_sub">Recap dei campionati caricati: Mondiali, Europei e campionati nazionali.</p>
 
@@ -207,51 +235,62 @@ const europei  = contenitori('Europeo');
                 {flagSrc(ed.paese) && <img class="flag flag-lg" src={flagSrc(ed.paese)!} alt="" />}
                 <div class="ed-titles">
                   <h2 class="ed-title">{NAT_LABEL} · {paeseNome(ed.paese)} {ed.anno}</h2>
-                  <div class="ed-sub">
-                    {ed.prove.length} <span data-i18n="trials">prove</span> ·
-                    {formatDateRange({ start: ed.prove[0].data, end: ed.prove[ed.prove.length - 1].data === ed.prove[0].data ? null : ed.prove[ed.prove.length - 1].data })}
-                  </div>
-                </div>
-                <div class="ed-totals">
-                  <div><span class="tot-v">{ed.km.toFixed(0)}</span><span class="tot-l">km</span></div>
-                  <div><span class="tot-v">{Math.round(ed.elev)}</span><span class="tot-l" data-i18n="tot_elev">m D+</span></div>
+                  <div class="ed-sub">{ed.range} · {ed.anno}</div>
                 </div>
               </header>
 
-              <ol class="prove">
-                {ed.prove.map((p: any) => (
-                  <li class="prova" style={`--c: ${p.color}; --genere-shade: ${genereShade(p.genere)}`}>
-                    <a href={`${base}/gare/${p.slug}/`} class="prova-link">
-                      <span class={`prova-bar${p.dash ? ' prova-bar--dash' : ''}`} aria-hidden="true"></span>
-                      <span class="prova-date">{formatData(p.data)}</span>
-                      <span class="prova-main">
-                        <span class="prova-title">
-                          {p.titolo}
-                          {p.categoria.map((c: string) => (
-                            <span class="prova-cat" data-cat={c}>{formatCategoria(c, p.genere)}</span>
-                          ))}
-                          {p.genere && (
-                            <span class="prova-gen" data-genere={p.genere}>{p.genere === 'Femminile' ? '♀' : '♂'}</span>
-                          )}
-                        </span>
-                        <span class="prova-meta">{p.luogo}</span>
-                      </span>
-                      <span class="prova-disc">{disciplinaIcon(p.disciplina)} {p.disciplina}</span>
-                      <span class="prova-num">
-                        {p.disciplina === 'Tipo pista'
-                          ? (p.base_km ? `${formatDistanza(p.base_km)} / lap` : '—')
-                          : (p.distanza_km ? formatDistanza(p.distanza_km) : '—')}
-                        {p.giri > 1 && <span class="prova-giri"> · {p.giri} <span data-i18n="laps">giri</span></span>}
-                      </span>
-                      <span class="prova-num prova-elev">
-                        {p.disciplina === 'Tipo pista'
-                          ? (p.base_elev ? formatDislivello(p.base_elev) : '—')
-                          : (p.dislivello_m ? formatDislivello(p.dislivello_m) : '—')}
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ol>
+              <div class="ed-tot">
+                <div class="tot tot--n"><span class="tot-l" data-i18n="tot_trials">Prove</span><span class="tot-v">{ed.prove.length}</span></div>
+                <div class="tot tot--km"><span class="tot-l" data-i18n="tot_dist">Distanza</span><span class="tot-v">{ed.km.toFixed(0)}<span class="u">km</span></span></div>
+                <div class="tot tot--el"><span class="tot-l" data-i18n="tot_elev_l">Dislivello</span><span class="tot-v">{Math.round(ed.elev)}<span class="u">m</span></span></div>
+              </div>
+
+              {ed.days!.map((day: any) => (
+                <section class="day">
+                  <h3 class="day-head">
+                    <span class="day-title" data-date={day.iso}>{dayLabel(day.iso)}</span>
+                    <span class="day-meta">{day.prove.length} <span data-i18n={day.prove.length === 1 ? 'trial_one' : 'trials'}>{day.prove.length === 1 ? 'prova' : 'prove'}</span>{day.luoghi.length > 0 ? ` · ${day.luoghi.join(' · ')}` : ''}</span>
+                  </h3>
+                  <ol class="prove">
+                    {day.prove.map((p: any) => (
+                      <li class="prova" style={`--c: ${p.color}; --genere-shade: ${genereShade(p.genere)}`}>
+                        <a href={`${base}/gare/${p.slug}/`} class="prova-link">
+                          <span class={`prova-bar${p.dash ? ' prova-bar--dash' : ''}`} aria-hidden="true"></span>
+                          <span class="prova-main">
+                            <span class="prova-title">{p.titolo}</span>
+                            <span class="prova-meta">{p.luogo}</span>
+                          </span>
+                          <span class="prova-cats">
+                            {p.categoria.map((c: string) => (
+                              <span class="prova-cat" data-cat={c}>{formatCategoria(c, p.genere)}</span>
+                            ))}
+                            {p.genere && (
+                              <span class="prova-gen" data-genere={p.genere}>{p.genere === 'Femminile' ? '♀' : '♂'}</span>
+                            )}
+                          </span>
+                          <span class="prova-disc">{disciplinaIcon(p.disciplina)} {p.disciplina}</span>
+                          <span class="prova-num prova-km">
+                            {p.kmTxt ? (
+                              <>
+                                <span class="prova-val">{p.kmTxt}<span class="u">{p.kmUnit}</span>{p.giri > 1 && <span class="prova-giri"> · {p.giri} <span data-i18n="laps">giri</span></span>}</span>
+                                <span class="pbar"><i style={`width: ${p.kmPct}%`}></i></span>
+                              </>
+                            ) : <span class="prova-val">—</span>}
+                          </span>
+                          <span class="prova-num prova-elev">
+                            {p.elTxt ? (
+                              <>
+                                <span class="prova-val">{p.elTxt}<span class="u">m</span></span>
+                                <span class="pbar pbar--el"><i style={`width: ${p.elPct}%`}></i></span>
+                              </>
+                            ) : <span class="prova-val">—</span>}
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              ))}
             </article>
           ))}
 
@@ -260,6 +299,7 @@ const europei  = contenitori('Europeo');
         </>
       )}
     </section>
+    </div>
   </main>
 </div>
 </Base>
@@ -271,13 +311,16 @@ const europei  = contenitori('Europeo');
 <script>
   const EN: Record<string, string> = {
     nav_upcoming: 'Upcoming Races', nav_archive: 'Archive', nav_bmap: 'BMAP', nav_champs: 'Championships',
+    nav_project: 'The Project', nav_faq: 'FAQ', nav_contact: 'Contact',
     champs_title: 'Championships',
     champs_sub: 'Recap of the loaded championships: World, European and national championships.',
     tab_wc: 'World', tab_ec: 'European', tab_nat: 'National <span class="tab-tag">NAT Champ</span>',
     empty_wc: 'No world championships loaded.', empty_ec: 'No European championships loaded.',
     empty_nat: 'No national championships loaded.',
-    trials: 'events', see_trials: 'View events →', laps: 'laps',
+    trials: 'events', trial_one: 'event', see_trials: 'View events →', laps: 'laps',
     ctl_country: 'Country', ctl_year: 'Year', tot_elev: 'm elev.',
+    tot_trials: 'Events', tot_dist: 'Distance', tot_elev_l: 'Elevation', tot_dates: 'Dates',
+    th_trial: 'Event', th_cat: 'Category', th_disc: 'Discipline', th_dist: 'Distance', th_elev: 'Elevation',
     map_note: 'Colour = category · dashed = women · shared routes: striped line.',
   };
   const EN_CAT: Record<string, string> = { Allievi: 'U16' };
@@ -287,11 +330,32 @@ const europei  = contenitori('Europeo');
       const k = el.dataset.i18n!;
       if (EN[k] !== undefined) el.innerHTML = EN[k];
     });
+    document.querySelectorAll<HTMLElement>('.day-title[data-date]').forEach((el) => {
+      el.textContent = new Date(el.dataset.date!).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    });
     document.querySelectorAll<HTMLElement>('.prova-cat[data-cat]').forEach((el) => {
       const c = el.dataset.cat!;
       if (EN_CAT[c]) el.textContent = EN_CAT[c];
     });
   }
+
+  // ── Menu laterale (cassetto su mobile) ────────────────────────────────────
+  const menuBtn = document.getElementById('menu-btn');
+  const sidebar = document.getElementById('sidebar')!;
+  const overlay = document.getElementById('sidebar-overlay')!;
+  function openDrawer() {
+    sidebar.classList.add('open'); overlay.classList.add('open');
+    document.body.style.overflow = 'hidden'; menuBtn?.setAttribute('aria-expanded', 'true');
+  }
+  function closeDrawer() {
+    const wasOpen = sidebar.classList.contains('open');
+    sidebar.classList.remove('open'); overlay.classList.remove('open');
+    document.body.style.overflow = ''; menuBtn?.setAttribute('aria-expanded', 'false');
+    if (wasOpen) menuBtn?.focus();
+  }
+  menuBtn?.addEventListener('click', openDrawer);
+  overlay.addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sidebar.classList.contains('open')) closeDrawer(); });
 
   // ── Tab ────────────────────────────────────────────────────────────────────
   const tabs = Array.from(document.querySelectorAll<HTMLElement>('.tab'));
@@ -402,85 +466,127 @@ const europei  = contenitori('Europeo');
 </script>
 
 <style is:global>
-  .page { min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font-body); }
-
-  .page .topbar {
-    display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;
-    padding: 0.9rem 1.5rem; background: var(--bg2); border-bottom: 1px solid var(--border);
+  /* ── Layout come nelle altre pagine: sidebar a sinistra + contenuto ── */
+  .layout {
+    display: grid; grid-template-columns: 240px 1fr; grid-template-rows: 1fr auto; height: 100vh;
+    background: var(--bg); color: var(--text); font-family: var(--font-body);
   }
-  .page .brand { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: var(--text); }
-  .page .brand-mark {
-    font-family: var(--font-display); font-size: 0.82rem; font-weight: 800; letter-spacing: 0.08em;
-    background: var(--text); color: var(--bg); padding: 0.27rem 0.43rem; border-radius: 2px;
-  }
-  .page .brand-name { font-family: var(--font-display); font-size: 0.95rem; font-weight: 700; }
-  .page .topnav { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-  .page .topnav a {
-    font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em;
-    color: var(--text2); text-decoration: none; padding: 0.35rem 0.7rem; border: 1px solid var(--border); border-radius: 3px;
-  }
-  .page .topnav a:hover { color: var(--text); border-color: var(--text2); }
-  .page .topnav a.active { color: var(--bg); background: var(--text); border-color: var(--text); }
 
-  .page .content { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
-  .page-title { font-family: var(--font-display); font-size: 2.2rem; font-weight: 800; letter-spacing: -0.01em; }
-  .page-sub { color: var(--text2); margin: 0.3rem 0 1.5rem; font-size: 0.95rem; }
+  .mobile-menu-btn {
+    display: none; background: none; border: 1px solid var(--border); border-radius: 3px; cursor: pointer;
+    padding: 0.4rem 0.65rem; font-size: 1.1rem; color: var(--text); line-height: 1; flex-shrink: 0; transition: border-color 0.15s;
+  }
 
-  .tabs { display: flex; gap: 0.4rem; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .mobile-menu-btn:hover { border-color: var(--text2); }
+
+  .main { display: flex; flex-direction: column; gap: 1.25rem; padding: 1.75rem 2rem 1rem; min-width: 0; overflow-y: auto; grid-column: 2; grid-row: 1; }
+
+  .topbar { display: flex; align-items: center; gap: 1rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
+
+  .topbar-spacer { flex: 1; }
+
+  .content { width: 100%; max-width: 1100px; margin: 0 auto; padding-bottom: 3rem; }
+
+  .page-title { font-family: var(--font-display); font-size: 2.2rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1; }
+
+  .page-sub { font-family: var(--font-mono); color: var(--text2); margin: 0.4rem 0 1rem; font-size: 0.75rem; }
+
+  .tabs { display: flex; gap: 1.5rem; border-bottom: 1px solid var(--border); margin-bottom: 1.25rem; flex-wrap: wrap; }
+
   .tab {
     font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em;
-    background: none; border: 1px solid transparent; border-bottom: none; padding: 0.6rem 1rem; cursor: pointer; color: var(--text2);
+    background: none; border: 0; border-bottom: 2px solid transparent; padding: 0.55rem 0; cursor: pointer; color: var(--text2);
     margin-bottom: -1px;
   }
+
   .tab:hover { color: var(--text); }
-  .tab.active { color: var(--text); background: var(--bg2); border-color: var(--border); font-weight: 600; }
+
+  .tab.active { color: var(--text); border-bottom-color: var(--text); font-weight: 600; }
+
   .tab-tag {
     font-size: 0.55rem; background: var(--text); color: var(--bg); padding: 0.1rem 0.35rem; border-radius: 2px;
     margin-left: 0.3rem; vertical-align: middle;
   }
+
   .panel[hidden], .edition[hidden] { display: none; }
 
   .empty { padding: 3rem 1rem; text-align: center; color: var(--text2); border: 1px dashed var(--border); background: var(--bg2); }
 
   /* Mondiali / Europei */
-  .champ-list { list-style: none; display: flex; flex-direction: column; gap: 0.6rem; }
+  .champ-list { list-style: none; display: flex; flex-direction: column; border-top: 1px solid var(--text); }
+
   .champ-row {
     display: grid; grid-template-columns: auto 1fr auto auto auto; align-items: center; gap: 1rem;
-    padding: 0.9rem 1.1rem; background: var(--surface); border: 1px solid var(--border);
-    text-decoration: none; color: var(--text); transition: transform 0.12s, box-shadow 0.12s;
+    padding: 0.8rem 0.5rem; background: var(--surface); border-bottom: 1px solid var(--border);
+    text-decoration: none; color: var(--text); transition: background 0.12s;
   }
-  .champ-row:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
+
+  .champ-row:hover { background: var(--bg2); }
+
   .champ-main { display: flex; flex-direction: column; }
+
   .champ-title { font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; }
+
   .champ-meta, .champ-date, .champ-n { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text2); }
+
   .champ-go { font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
+
   .flag { width: 28px; height: auto; border: 1px solid var(--border); border-radius: 2px; }
+
   .flag-lg { width: 44px; }
 
   /* Nazionali */
-  .nat-controls { display: flex; gap: 1rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
-  .ctl { display: flex; flex-direction: column; gap: 0.25rem; font-family: var(--font-mono); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text2); }
+  .nat-controls { display: flex; gap: 1.4rem; margin-bottom: 1rem; flex-wrap: wrap; }
+
+  .ctl { display: flex; flex-direction: column; gap: 0.2rem; font-family: var(--font-mono); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text2); }
+
   .ctl select {
-    font-family: var(--font-body); font-size: 0.95rem; padding: 0.45rem 0.7rem; border: 1px solid var(--border);
-    background: var(--surface); color: var(--text); min-width: 10rem; border-radius: 2px;
+    font-family: var(--font-display); font-size: 1rem; font-weight: 600; letter-spacing: 0; text-transform: none;
+    padding: 0 0.2rem 0 0; border: 0; border-bottom: 1px solid var(--accent); border-radius: 0;
+    background: transparent; color: var(--text); min-width: 0; cursor: pointer;
   }
 
-  .ed-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+  .ed-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.9rem; flex-wrap: wrap; }
+
   .ed-titles { flex: 1; min-width: 12rem; }
-  .ed-title { font-family: var(--font-display); font-size: 1.7rem; font-weight: 800; }
-  .ed-sub { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text2); margin-top: 0.15rem; }
-  .ed-totals { display: flex; gap: 1.5rem; }
-  .ed-totals > div { display: flex; flex-direction: column; align-items: flex-end; }
-  .tot-v { font-family: var(--font-display); font-size: 1.7rem; font-weight: 800; color: var(--accent); line-height: 1; }
-  .tot-l { font-family: var(--font-mono); font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); }
 
-  .prove { list-style: none; display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1.5rem; }
+  .ed-title { font-family: var(--font-display); font-size: 1.7rem; font-weight: 800; line-height: 1.05; }
+
+  .ed-sub { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text2); margin-top: 0.25rem; }
+
+  /* Totali dell'edizione: tre colonne compatte con filetto sottile */
+  .ed-tot { display: grid; grid-template-columns: repeat(3, minmax(0, 11rem)); gap: 1.5rem; margin-bottom: 0.6rem; }
+
+  .tot { --c: var(--text3); display: flex; flex-direction: column; gap: 0.3rem; border-top: 2px solid var(--c); padding-top: 0.4rem; }
+
+  .tot--km { --c: #2563eb; }
+
+  .tot--el { --c: var(--accent); }
+
+  .tot-l { font-family: var(--font-mono); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text2); }
+
+  .tot-v { font-family: var(--font-display); font-size: 1.55rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+
+  .tot-v .u { font-size: 0.5em; font-weight: 500; color: var(--text2); margin-left: 0.25rem; }
+
+  /* Prove: tabella raggruppata per giorno */
+  .prova-link { display: grid; grid-template-columns: 4px minmax(0, 1fr) 8.5rem 7rem 7.5rem 7.5rem; column-gap: 0.9rem; align-items: center; }
+
+  .day-head { display: flex; align-items: baseline; gap: 0.7rem; flex-wrap: wrap; padding: 0.2rem 0 0.4rem; margin-top: 1.1rem; }
+
+  .day-title { font-family: var(--font-display); font-size: 0.95rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+
+  .day-meta { font-family: var(--font-mono); font-size: 0.62rem; color: var(--text2); }
+
+  .prove { list-style: none; display: flex; flex-direction: column; }
+
   .prova-link {
-    position: relative; z-index: 0; display: grid; grid-template-columns: 6px 4.2rem 1fr 7.5rem 8rem 5.5rem; align-items: center; gap: 0.9rem;
-    padding: 0.7rem 1rem 0.7rem 0; background: var(--surface); border: 1px solid var(--border);
-    text-decoration: none; color: var(--text); overflow: hidden; transition: box-shadow 0.12s;
+    position: relative; z-index: 0; padding: 0.5rem 1rem 0.5rem 0; background: var(--surface); border-bottom: 1px solid var(--border);
+    text-decoration: none; color: var(--text); overflow: hidden; transition: background 0.12s;
   }
-  .prova-link:hover { box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
+
+  .prova-link:hover { background: #fff7f1; }
+
   /* Sfumatura genere — angolo alto destra, stessa palette rosa/blu delle card in home */
   .prova-link::after {
     content: '';
@@ -491,37 +597,64 @@ const europei  = contenitori('Europeo');
     pointer-events: none;
     z-index: -1;
   }
-  .prova-bar { align-self: stretch; background: var(--c); }
-  .prova-bar--dash { background: repeating-linear-gradient(180deg, var(--c) 0 6px, transparent 6px 10px); }
-  .prova-date { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text2); }
-  .prova-main { display: flex; flex-direction: column; min-width: 0; }
-  .prova-title { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-  .prova-cat {
-    font-family: var(--font-mono); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600;
-    color: var(--c); border: 1px solid var(--c); padding: 0.05rem 0.4rem; border-radius: 2px;
-  }
-  .prova-gen {
-    font-family: var(--font-mono); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600;
-    padding: 0.05rem 0.4rem; border-radius: 2px;
-  }
-  .prova-gen[data-genere="Femminile"] { color: #d1006a; border: 1px solid #d1006a; }
-  .prova-gen[data-genere="Maschile"] { color: #1f6fbf; border: 1px solid #1f6fbf; }
-  .prova-meta { font-family: var(--font-mono); font-size: 0.7rem; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .prova-disc { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text2); }
-  .prova-num { font-family: var(--font-mono); font-size: 0.78rem; text-align: right; }
-  .prova-giri { color: var(--text2); }
-  .prova-elev { color: var(--text2); }
 
-  .nat-map { height: 420px; border: 1px solid var(--border); background: var(--bg3); z-index: 0; }
+  .prova-bar { align-self: stretch; background: var(--c); }
+
+  .prova-bar--dash { background: repeating-linear-gradient(180deg, var(--c) 0 6px, transparent 6px 10px); }
+
+  .prova-main { display: flex; flex-direction: column; min-width: 0; }
+
+  .prova-title { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; }
+
+  .prova-meta { font-family: var(--font-mono); font-size: 0.7rem; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .prova-cats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; }
+
+  .prova-cat { font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; color: var(--c); }
+
+  .prova-gen { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600; }
+
+  .prova-gen[data-genere="Femminile"] { color: #d1006a; }
+
+  .prova-gen[data-genere="Maschile"] { color: #1f6fbf; }
+
+  .prova-disc { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text2); }
+
+  .prova-num { display: flex; flex-direction: column; gap: 0.35rem; }
+
+  .prova-val { font-family: var(--font-display); font-size: 1.1rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+
+  .prova-val .u { font-size: 0.6em; font-weight: 500; color: var(--text2); margin-left: 0.2rem; }
+
+  .prova-giri { font-family: var(--font-mono); font-size: 0.6rem; font-weight: 400; color: var(--text2); }
+
+  .pbar { display: block; height: 2px; background: #e3ded6; }
+
+  .pbar i { display: block; height: 100%; background: var(--c); }
+
+  .pbar--el i { background: var(--accent); }
+
+  .nat-map { height: 420px; border: 1px solid var(--border); background: var(--bg3); z-index: 0; margin-top: 1.5rem; }
+
   .map-note { font-family: var(--font-mono); font-size: 0.65rem; color: var(--text2); margin-top: 0.5rem; }
+
+  @media (max-width: 768px) {
+    .layout { grid-template-columns: 1fr; }
+    .mobile-menu-btn { display: flex; align-items: center; justify-content: center; min-height: 42px; }
+    .main { padding: 1rem; }
+  }
 
   @media (max-width: 760px) {
     .champ-row { grid-template-columns: auto 1fr; }
     .champ-date, .champ-n, .champ-go { grid-column: 2; }
-    .prova-link { grid-template-columns: 6px 1fr auto; row-gap: 0.2rem; }
-    .prova-date { display: none; }
-    .page .topnav a { padding-block: 0.5rem; }
-    .tot-l { font-size: 0.62rem; }
-    .prova-disc, .prova-elev { display: none; }
+    .ed-tot { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; }
+    .tot-v { font-size: 1.35rem; }
+    .prova-link { grid-template-columns: 4px minmax(0, 1fr) 5.5rem; column-gap: 0.7rem; row-gap: 0.25rem; padding-right: 0.7rem; }
+    .prova-bar { grid-row: 1 / span 2; }
+    .prova-main { grid-column: 2; grid-row: 1; }
+    .prova-cats { grid-column: 2; grid-row: 2; }
+    .prova-disc { display: none; }
+    .prova-km { grid-column: 3; grid-row: 1; }
+    .prova-elev { grid-column: 3; grid-row: 2; }
   }
 </style>

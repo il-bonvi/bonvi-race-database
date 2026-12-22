@@ -1,32 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
+import Sidebar from '../components/Sidebar.astro';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
 <Base title="Come vengono rilevate le salite — Race Database by Bonvi" description="Come funziona il rilevamento automatico delle salite nel visualizzatore GPX: smoothing, pendenza di riferimento, tolleranza, unione e filtri. Con grafici interattivi.">
 <div class="page-layout">
 
-  <div class="sidebar-overlay" id="sidebar-overlay"></div>
-
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-inner">
-      <div class="brand">
-        <div class="brand-mark">BRD</div>
-        <div>
-          <div class="brand-name">Race Database</div>
-          <div class="brand-sub">Easy</div>
-        </div>
-      </div>
-      <nav class="sidebar-nav">
-        <a href={`${base}/`} class="nav-btn">Prossime Gare</a>
-        <a href={`${base}/archivio`} class="nav-btn">Archivio</a>
-        <a href={`${base}/bmap`} class="nav-btn">BMAP</a>
-        <a href={`${base}/progetto`} class="nav-btn">Il Progetto</a>
-        <a href={`${base}/faq`} class="nav-btn active">FAQ</a>
-        <a href={`${base}/contattami`} class="nav-btn">Contattami</a>
-      </nav>
-    </div>
-  </aside>
+  <Sidebar current="faq" />
 
   <main class="main">
 
@@ -198,7 +179,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
   menuBtn?.addEventListener('click', openDrawer);
   overlay?.addEventListener('click', closeDrawer);
-  document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', closeDrawer));
+  document.querySelectorAll('.nav-link').forEach(btn => btn.addEventListener('click', closeDrawer));
 </script>
 
 <!-- Logica del tutorial: IDENTICA all'originale. is:inline = niente bundling, le funzioni
@@ -720,52 +701,47 @@ setPre('breve');
   /* ── Layout pagina (stesso schema di faq.astro, ma colonna più larga per i grafici) ── */
   .page-layout { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: 1fr auto; min-height: 100vh; }
 
-  .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 99; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
-  .sidebar-overlay.open { display: block; }
-
-  .sidebar { background: var(--bg2); border-right: 1px solid var(--border); position: sticky; top: 0; height: 100vh; overflow-y: auto; grid-row: 1 / 2; }
-  .sidebar-inner { display: flex; flex-direction: column; padding: 1.5rem 1rem; height: 100%; gap: 1.25rem; }
-
-  .brand { display: flex; align-items: center; gap: 0.85rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
-  .brand-mark { font-family: var(--font-display); font-size: 0.85rem; font-weight: 800; letter-spacing: 0.08em; background: var(--text); color: var(--bg); padding: 0.3rem 0.5rem; border-radius: 2px; flex-shrink: 0; }
-  .brand-name { font-family: var(--font-display); font-size: 1rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1.1; }
-  .brand-sub { font-family: var(--font-mono); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text3); margin-top: 0.15rem; }
-
-  .sidebar-nav { display: flex; flex-direction: column; gap: 0.4rem; }
-  .nav-btn { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text2); text-decoration: none; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: 3px; background: transparent; transition: all 0.15s; display: block; }
-  .nav-btn:hover { color: var(--text); border-color: var(--text2); background: var(--bg3); }
-  .nav-btn.active { color: var(--accent); border-color: var(--accent); background: rgba(212, 64, 26, 0.05); }
-
   .mobile-topbar { display: none; }
+
   .mobile-menu-btn { background: none; border: 1px solid var(--border); border-radius: 3px; cursor: pointer; padding: 0.4rem 0.65rem; font-size: 1.1rem; color: var(--text); line-height: 1; transition: border-color 0.15s; }
+
   .mobile-menu-btn:hover { border-color: var(--text2); }
 
   .main { padding: 3rem 3.5rem; max-width: 960px; min-width: 0; }
+
   .page-content { display: flex; flex-direction: column; gap: 2.5rem; }
 
   .page-header { border-bottom: 1px solid var(--border); padding-bottom: 2rem; }
+
   .back-link { display: inline-block; font-family: var(--font-mono); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text2); margin-bottom: 1.25rem; transition: color 0.15s; }
+
   .back-link:hover { color: var(--accent); }
+
   .page-tag { font-family: var(--font-mono); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--accent); margin-bottom: 0.75rem; }
+
   .page-title { font-family: var(--font-display); font-size: 2.8rem; font-weight: 800; letter-spacing: 0.01em; line-height: 1; margin-bottom: 1rem; color: var(--text); }
+
   .page-lead { font-size: 1.05rem; color: var(--text2); line-height: 1.6; max-width: 680px; }
+
   .page-lead b { color: var(--text); font-weight: 500; }
 
   .faq-cta { display: flex; align-items: center; gap: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); flex-wrap: wrap; }
+
   .faq-cta p { font-size: 0.88rem; color: var(--text2); }
+
   .cta-btn { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.75rem 1.25rem; border-radius: 3px; text-decoration: none; background: var(--text); color: var(--bg); border: 1px solid var(--text); transition: all 0.15s; display: inline-block; }
+
   .cta-btn:hover { background: var(--accent); border-color: var(--accent); }
 
   footer { grid-column: 1 / -1; grid-row: 2; text-align: center; padding: 1rem 1.25rem; background: var(--bg2); color: var(--text2); font-size: 0.8rem; border-top: 1px solid var(--border); flex-shrink: 0; }
+
   footer a { color: var(--text2); text-decoration: none; font-weight: 500; transition: color 0.2s; }
+
   footer a:hover { color: var(--accent); }
 
   @media (max-width: 768px) {
     .page-layout { grid-template-columns: 1fr; }
     .mobile-topbar { display: flex; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); background: var(--bg); position: sticky; top: 0; z-index: 10; margin-bottom: 1.5rem; }
-    .sidebar { position: fixed !important; top: 0; left: 0; height: 100dvh !important; width: 285px; z-index: 100; transform: translateX(-100%); box-shadow: none; overflow-y: auto; }
-    .sidebar.open { transform: translateX(0); box-shadow: 4px 0 32px rgba(0,0,0,0.18); }
-    .sidebar-inner { height: auto; min-height: 100%; padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 1rem)); }
     .main { padding: 0 1rem calc(1.5rem + env(safe-area-inset-bottom, 0.5rem)); }
     .page-title { font-size: 2rem; }
   }
@@ -777,80 +753,131 @@ setPre('breve');
      sono rimasti identici: cambia solo l'aspetto.
      ─────────────────────────────────────────────────────────────── */
   .tut { --o: var(--accent); --m: var(--text2); --b: var(--border2); display: flex; flex-direction: column; gap: 1.25rem; }
+
   .tut h2 { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1.15; margin-bottom: 0.6rem; }
+
   .tut h3 { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text); margin: 1.4rem 0 0.35rem; padding-top: 1rem; border-top: 1px dashed var(--border); }
+
   .tut p { margin: 0.55rem 0; font-size: 0.92rem; line-height: 1.7; color: var(--text2); }
+
   .tut p b, .tut li b { color: var(--text); font-weight: 500; }
+
   .tut ul { margin: 0.45rem 0 0.6rem 1.15rem; font-size: 0.92rem; line-height: 1.7; color: var(--text2); }
+
   .tut li { margin: 0.2rem 0; padding-left: 0.2rem; }
+
   .tut li::marker { color: var(--c); }
 
   /* card */
   .tut .card { --c: var(--accent); background: var(--bg2); border: 1px solid var(--border); border-radius: 4px; padding: 1.4rem 1.5rem; margin: 0; }
+
   .tut .card.heart { border-color: var(--c); box-shadow: inset 3px 0 0 var(--c); }
+
   .tut .c1 { --c: var(--blue); }
+
   .tut .c2 { --c: var(--accent); }
+
   .tut .c3 { --c: #B8942E; }
+
   .tut .c4 { --c: var(--green); }
+
   .tut .c5 { --c: var(--brown); }
+
   .tut .c6 { --c: var(--text); }
+
   .tut .c7 { --c: #3F8F8F; }
 
   /* numero del passo + badge */
   .tut .n { display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; border-radius: 2px; background: var(--c); color: #fff; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 500; margin-right: 0.75rem; flex-shrink: 0; vertical-align: 0.12em; }
+
   .tut .badge { background: transparent; color: var(--c); border: 1px solid var(--c); border-radius: 2px; padding: 0.1rem 0.5rem; font-family: var(--font-mono); font-size: 0.6rem; font-weight: 400; text-transform: uppercase; letter-spacing: 0.12em; margin-left: 0.75rem; vertical-align: 0.25em; white-space: nowrap; }
 
   /* box suggerimento ed equazione */
   .tut .tip { background: rgba(0,0,0,0.04); background: color-mix(in srgb, var(--c) 7%, transparent); border-left: 3px solid var(--c); border-radius: 0 3px 3px 0; padding: 0.7rem 1rem; font-size: 0.88rem; line-height: 1.65; color: var(--text2); margin: 0.9rem 0 0.2rem; }
+
   .tut .tip b { color: var(--text); }
+
   .tut .eq { background: var(--bg3); border: 1px solid var(--border2); border-radius: 3px; padding: 0.8rem 1rem; text-align: center; font-family: var(--font-mono); font-size: 0.85rem; color: var(--text); margin: 0.8rem 0; overflow-x: auto; }
+
   .tut .eq b { font-weight: 500; color: var(--text); }
 
   /* grafici */
   .tut svg { width: 100%; height: auto; display: block; margin: 0.5rem 0; }
+
   .tut svg text { font: 11px var(--font-body); fill: var(--text2); }
+
   .tut #t3c { width: 100%; height: auto; display: block; margin: 0.5rem 0; }
+
   .tut #t3c text { font: 11px var(--font-body); fill: var(--text2); }
+
   .tut svg[id^="c"], .tut #t3c { background: var(--bg); border: 1px solid var(--border2); border-radius: 3px; }
 
   /* slider */
   .tut .sl, .tut .t3row { display: flex; align-items: center; gap: 0.75rem; font-size: 0.88rem; margin: 0.45rem 0; flex-wrap: wrap; }
+
   .tut .sl label, .tut .t3row label { flex: 0 0 15.5rem; line-height: 1.3; font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 400; color: var(--text2); }
+
   .tut .sl input[type=range], .tut .t3row input[type=range] { flex: 1; min-width: 140px; accent-color: var(--c, var(--accent)); }
+
   .tut .sl b, .tut .t3row b { min-width: 3.8rem; text-align: right; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+
   .tut .params-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0.1rem 1.75rem; margin: 0.75rem 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px solid var(--border2); border-radius: 3px; }
+
   .tut .params-grid .sl { flex-wrap: nowrap; gap: 0.6rem; }
+
   .tut .params-grid .sl label { flex: 0 0 7.5rem; }
+
   .tut .params-grid .sl input[type=range] { min-width: 60px; }
+
   .tut .params-grid .sl b { min-width: 3.2rem; }
 
   /* bottoni (stile nav-btn del sito) */
   .tut .pre { margin: 0.4rem 0 0.6rem; font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); }
+
   .tut .pre button, .tut .t3b { font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text2); background: transparent; border: 1px solid var(--border); border-radius: 3px; padding: 0.4rem 0.7rem; margin: 0.15rem 0.2rem 0.15rem 0; cursor: pointer; transition: all 0.15s; }
+
   .tut .pre button:hover, .tut .t3b:hover { color: var(--text); border-color: var(--text2); background: var(--bg3); }
+
   .tut .t3b.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+
   .tut .t3b.on:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
   .tut #t3pre { display: inline-flex; flex-wrap: wrap; gap: 0.1rem; }
 
   /* legende e box risultato */
   .tut .leg, .tut .t3leg { font-size: 0.8rem; line-height: 1.6; color: var(--text2); margin: 0.45rem 0; }
+
   .tut .leg b { color: var(--text); }
+
   .tut .leg i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin: 0 4px 0 12px; }
+
   .tut .t3leg i { display: inline-block; width: 18px; height: 0; border-top: 2px dashed; vertical-align: 3px; margin: 0 5px 0 12px; }
+
   .tut .ro { background: var(--bg); border: 1px solid var(--border2); border-radius: 3px; padding: 0.7rem 1rem; font-size: 0.88rem; line-height: 1.6; color: var(--text2); margin: 0.55rem 0; }
+
   .tut .t3st { border-radius: 3px; padding: 0.7rem 1rem; font-size: 0.88rem; line-height: 1.6; color: var(--text); margin: 0.5rem 0; border: 1px solid var(--border2); background: var(--bg); min-height: 3.6em; }
+
   .tut .t3st.up { background: #ecfdf5; border-color: #86efac; }
+
   .tut .t3st.close { background: #fef2f2; border-color: #fca5a5; }
+
   .tut .t3res { font-size: 0.88rem; line-height: 1.65; color: var(--text2); border-top: 1px solid var(--border2); padding-top: 0.7rem; margin: 0.7rem 0; }
+
   .tut .t3res b { color: var(--text); }
+
   .tut #dres { color: var(--text); }
 
   /* tabelle */
   .tut table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin-top: 0.6rem; }
+
   .tut th, .tut td { padding: 0.55rem 0.65rem; border-bottom: 1px solid var(--border2); text-align: left; color: var(--text2); line-height: 1.5; }
+
   .tut th { font-family: var(--font-mono); font-size: 0.62rem; font-weight: 400; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); border-bottom-color: var(--border); }
+
   .tut td b { color: var(--text); font-weight: 500; }
+
   .tut tr:last-child td { border-bottom: none; }
+
   .tut .pill { display: inline-block; padding: 1px 8px; border-radius: 2px; color: #fff; font-family: var(--font-mono); font-weight: 500; font-size: 0.72rem; }
 
   @media (max-width: 640px) {
@@ -864,5 +891,4 @@ setPre('breve');
     .tut .params-grid .sl { flex-wrap: wrap; }
     .tut .params-grid .sl label { flex: 1 0 100%; }
   }
-
 </style>

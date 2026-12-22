@@ -4,7 +4,7 @@ Sito Astro su GitHub Pages + generatori Python con GUI (tkinter) per il database
 ## Cartelle
 - `gare-sorgenti/{dettagli,gpx}` JSON gare/tracce (~258 file)
 - `generator/` gestisci_gare.py (GUI), race_utils.py, genera_report.py
-- `src/pages` (index, archivio, bmap, campionati, come-rilevate-salite, faq, progetto, contattami), `src/pages/gare/[slug].astro`, `src/components`, `src/layouts/Base.astro`, `src/lib/gare.js`
+- `src/pages` (index, archivio, bmap, campionati, come-rilevate-salite, faq, progetto, contattami), `src/pages/gare/[slug].astro`, `src/components` (GaraCard, LangSwitcher, **Sidebar**: barra laterale unica con marchio + menu a gruppi, usata da tutte le pagine; contenuto di pagina nello slot, es. filtri), `src/layouts/Base.astro`, `src/lib/gare.js`
 - `public/` gara.html (guscio ~270 righe: **importante, non rimuovere**; logica e stile in `public/viewer/`), `public/viewer/` (core-*.js + core.css condivisi con la repo standalone dell'index.html; gara.js + gara.css solo BRD), gare-index.json
 - `.github/workflows/deploy.yml`, `info/`, `changelogs/` + `.git` (gestiti dall'utente)
 

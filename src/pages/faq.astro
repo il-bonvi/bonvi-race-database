@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import LangSwitcher from '../components/LangSwitcher.astro';
+import Sidebar from '../components/Sidebar.astro';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 const faqs_it = [
@@ -119,27 +120,7 @@ const faqs_en = [
 <Base title="FAQ — Race Database by Bonvi">
 <div class="page-layout">
 
-  <div class="sidebar-overlay" id="sidebar-overlay"></div>
-
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-inner">
-      <div class="brand">
-        <div class="brand-mark">BRD</div>
-        <div>
-          <div class="brand-name">Race Database</div>
-          <div class="brand-sub">Easy</div>
-        </div>
-      </div>
-      <nav class="sidebar-nav">
-        <a href={`${base}/`} class="nav-btn">Prossime Gare</a>
-        <a href={`${base}/archivio`} class="nav-btn">Archivio</a>
-        <a href={`${base}/bmap`} class="nav-btn">BMAP</a>
-        <a href={`${base}/progetto`} class="nav-btn">Il Progetto</a>
-        <a href={`${base}/faq`} class="nav-btn active">FAQ</a>
-        <a href={`${base}/contattami`} class="nav-btn">Contattami</a>
-      </nav>
-    </div>
-  </aside>
+  <Sidebar current="faq" />
 
   <main class="main">
 
@@ -215,7 +196,7 @@ const faqs_en = [
 
   menuBtn?.addEventListener('click', openDrawer);
   overlay?.addEventListener('click', closeDrawer);
-  document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', closeDrawer));
+  document.querySelectorAll('.nav-link').forEach(btn => btn.addEventListener('click', closeDrawer));
 
   // i18n
   const lang = localStorage.getItem('brd-lang') || 'it';
@@ -244,97 +225,78 @@ const faqs_en = [
     min-height: 100vh;
   }
 
-  .sidebar-overlay {
-    display: none;
-    position: fixed; inset: 0;
-    background: rgba(0,0,0,0.45);
-    z-index: 99;
-    backdrop-filter: blur(2px);
-    -webkit-backdrop-filter: blur(2px);
-  }
-  .sidebar-overlay.open { display: block; }
-
-  .sidebar {
-    background: var(--bg2);
-    border-right: 1px solid var(--border);
-    position: sticky; top: 0;
-    height: 100vh; overflow-y: auto;
-    grid-row: 1 / 2;
-  }
-
-  .sidebar-inner { display: flex; flex-direction: column; padding: 1.5rem 1rem; height: 100%; gap: 1.25rem; }
-
-  .brand { display: flex; align-items: center; gap: 0.85rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
-  .brand-mark { font-family: var(--font-display); font-size: 0.85rem; font-weight: 800; letter-spacing: 0.08em; background: var(--text); color: var(--bg); padding: 0.3rem 0.5rem; border-radius: 2px; flex-shrink: 0; }
-  .brand-name { font-family: var(--font-display); font-size: 1rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1.1; }
-  .brand-sub { font-family: var(--font-mono); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text3); margin-top: 0.15rem; }
-
-  .sidebar-nav { display: flex; flex-direction: column; gap: 0.4rem; }
-  .nav-btn { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text2); text-decoration: none; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: 3px; background: transparent; transition: all 0.15s; display: block; }
-  .nav-btn:hover { color: var(--text); border-color: var(--text2); background: var(--bg3); }
-  .nav-btn.active { color: var(--accent); border-color: var(--accent); background: rgba(212, 64, 26, 0.05); }
-
   /* ── Mobile topbar ── */
   .mobile-topbar { display: none; }
+
   .mobile-menu-btn {
     background: none; border: 1px solid var(--border); border-radius: 3px;
     cursor: pointer; padding: 0.4rem 0.65rem; font-size: 1.1rem;
     color: var(--text); line-height: 1; transition: border-color 0.15s;
   }
+
   .mobile-menu-btn:hover { border-color: var(--text2); }
 
   .main { padding: 3rem 3.5rem; max-width: 720px; }
+
   .page-content { display: flex; flex-direction: column; gap: 3rem; }
 
   .page-header { border-bottom: 1px solid var(--border); padding-bottom: 2rem; }
+
   .page-tag { font-family: var(--font-mono); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--accent); margin-bottom: 0.75rem; }
+
   .page-title { font-family: var(--font-display); font-size: 2.8rem; font-weight: 800; letter-spacing: 0.01em; line-height: 1; margin-bottom: 1rem; color: var(--text); }
+
   .page-lead { font-size: 1.05rem; color: var(--text2); line-height: 1.6; }
+
   .page-lead a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
   .faq-list { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+
   .faq-item { border-bottom: 1px solid var(--border); }
+
   .faq-item:last-child { border-bottom: none; }
+
   .faq-question { display: flex; align-items: center; gap: 1rem; padding: 1.1rem 1.25rem; cursor: pointer; list-style: none; background: var(--bg2); transition: background 0.15s; user-select: none; }
+
   .faq-question::-webkit-details-marker { display: none; }
+
   .faq-question:hover { background: var(--bg3); }
+
   .faq-item[open] .faq-question { background: var(--bg3); border-bottom: 1px solid var(--border); }
+
   .faq-n { font-family: var(--font-mono); font-size: 0.6rem; color: var(--accent); letter-spacing: 0.1em; flex-shrink: 0; width: 1.5rem; }
+
   .faq-q-text { font-family: var(--font-display); font-size: 1rem; font-weight: 700; letter-spacing: 0.02em; color: var(--text); flex: 1; }
+
   .faq-chevron { font-size: 0.65rem; color: var(--text3); flex-shrink: 0; transition: transform 0.2s; }
+
   .faq-item[open] .faq-chevron { transform: rotate(180deg); }
+
   .faq-answer { padding: 1.1rem 1.25rem 1.1rem calc(1.25rem + 1rem + 1.5rem); background: var(--bg); }
+
   .faq-answer p { font-size: 0.9rem; line-height: 1.75; color: var(--text2); }
+
   .faq-more { display: inline-block; margin-top: 0.75rem; font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); border-bottom: 1px solid transparent; transition: border-color 0.15s; }
+
   .faq-more:hover { border-bottom-color: var(--accent); }
 
   .faq-cta { display: flex; align-items: center; gap: 1.25rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
+
   .faq-cta p { font-size: 0.88rem; color: var(--text2); }
+
   .cta-btn { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.75rem 1.25rem; border-radius: 3px; text-decoration: none; background: var(--text); color: var(--bg); border: 1px solid var(--text); transition: all 0.15s; display: inline-block; }
+
   .cta-btn:hover { background: var(--accent); border-color: var(--accent); }
 
   footer { grid-column: 1 / -1; grid-row: 2; text-align: center; padding: 1rem 1.25rem; background: var(--bg2); color: var(--text2); font-size: 0.8rem; border-top: 1px solid var(--border); flex-shrink: 0; }
+
   footer a { color: var(--text2); text-decoration: none; font-weight: 500; transition: color 0.2s; }
+
   footer a:hover { color: var(--accent); }
 
   @media (max-width: 768px) {
     .page-layout { grid-template-columns: 1fr; }
-
     .mobile-topbar { display: flex; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); background: var(--bg); position: sticky; top: 0; z-index: 10; margin-bottom: 1.5rem; }
-
-    .sidebar {
-      position: fixed !important;
-      top: 0; left: 0;
-      height: 100dvh !important;
-      width: 285px;
-      z-index: 100;
-      transform: translateX(-100%);
-      box-shadow: none;
-      overflow-y: auto;
-    }
-    .sidebar.open { transform: translateX(0); box-shadow: 4px 0 32px rgba(0,0,0,0.18); }
-    .sidebar-inner { height: auto; min-height: 100%; padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 1rem)); }
-
     .main { padding: 0 1rem calc(1.5rem + env(safe-area-inset-bottom, 0.5rem)); }
     .page-title { font-size: 2rem; }
     .faq-answer { padding-left: 1.25rem; }
