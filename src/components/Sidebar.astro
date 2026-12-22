@@ -1,0 +1,105 @@
+---
+// Barra laterale unica per tutte le pagine: marchio + menu a gruppi.
+// Il contenuto specifico della pagina (statistiche, filtri) va nello slot e finisce tra marchio e menu.
+// Le etichette in inglese stanno in data-en e vengono applicate dallo script in fondo (stessa chiave 'brd-lang' del resto del sito).
+interface Props { current?: 'home' | 'archivio' | 'bmap' | 'campionati' | 'progetto' | 'faq' | 'contattami' | 'rilevate'; }
+const { current } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const groups = [
+  { it: 'Database', en: 'Database', items: [
+    { id: 'home',       href: `${base}/`,           it: 'Prossime Gare', en: 'Upcoming Races' },
+    { id: 'archivio',   href: `${base}/archivio`,   it: 'Archivio',      en: 'Archive' },
+    { id: 'bmap',       href: `${base}/bmap`,       it: 'BMAP',          en: 'BMAP' },
+    { id: 'campionati', href: `${base}/campionati`, it: 'Campionati',    en: 'Championships' },
+  ] },
+  { it: 'About', en: 'About', items: [
+    { id: 'progetto',   href: `${base}/progetto`,   it: 'Il Progetto',   en: 'The Project' },
+    { id: 'faq',        href: `${base}/faq`,        it: 'FAQ',           en: 'FAQ' },
+    { id: 'contattami', href: `${base}/contattami`, it: 'Contattami',    en: 'Contact' },
+  ] },
+];
+---
+
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-inner">
+
+    <a class="brand" href={`${base}/`} aria-label="Home">
+      <img class="brand-logo" src={`${base}/brd-icon.png`} alt="BRD" width="300" height="238" />
+      <div>
+        <div class="brand-name">Race Database</div>
+        <div class="brand-sub">by Bonvi</div>
+      </div>
+    </a>
+
+    <slot />
+
+    <nav class="sidebar-nav" aria-label="Pagine">
+      {groups.map((g) => (
+        <div class="nav-group">
+          <span class="nav-group-label" data-en={g.en}>{g.it}</span>
+          <div class="nav-list">
+            {g.items.map((it) => (
+              <a href={it.href} class={`nav-link${it.id === current ? ' active' : ''}`} aria-current={it.id === current ? 'page' : undefined} data-en={it.en}>{it.it}</a>
+            ))}
+          </div>
+        </div>
+      ))}
+    </nav>
+
+  </div>
+</aside>
+
+<style is:global>
+  .sidebar-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 99;
+    backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+  }
+  .sidebar-overlay.open { display: block; }
+
+  .sidebar {
+    background: var(--bg2); border-right: 1px solid var(--border);
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    grid-column: 1; grid-row: 1 / -1;
+    transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+  }
+  .sidebar-inner { display: flex; flex-direction: column; padding: 1.25rem 1rem; min-height: 100%; gap: 1rem; }
+
+  .brand { display: flex; align-items: center; gap: 0.7rem; padding-bottom: 0.85rem; border-bottom: 1px solid var(--border); text-decoration: none; color: var(--text); }
+  /* Logo (icona BRD, sfondo trasparente): libero, senza box ne' bordo. Si adatta all'altezza dello schermo */
+  .brand-logo { height: clamp(2.1rem, 5.5vh, 3rem); width: auto; flex-shrink: 0; object-fit: contain; }
+  .brand-name { font-family: var(--font-display); font-size: 0.88rem; font-weight: 700; letter-spacing: 0.02em; color: var(--text); }
+  .brand-sub { font-family: var(--font-mono); font-size: 0.57rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text3); margin-top: 0.06rem; }
+
+  /* Menu a gruppi con filetto verticale: la pagina corrente ha il segno arancione */
+  .sidebar-nav { margin-top: auto; padding-top: 0.75rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.8rem; }
+  .nav-group-label {
+    display: block; margin-bottom: 0.15rem;
+    font-family: var(--font-mono); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3);
+  }
+  .nav-list { display: flex; flex-direction: column; border-left: 2px solid var(--border); }
+  .nav-link {
+    font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text2); text-decoration: none; padding: 0.3rem 0.75rem; margin-left: -2px;
+    border-left: 2px solid transparent; transition: color 0.15s, border-color 0.15s;
+  }
+  .nav-link:hover { color: var(--text); border-left-color: var(--text2); }
+  .nav-link.active { color: var(--text); font-weight: 500; border-left-color: var(--accent); }
+
+  @media (max-width: 768px) {
+    .sidebar {
+      position: fixed !important; top: 0; left: 0; height: 100dvh !important; width: 285px; z-index: 100;
+      transform: translateX(-100%); box-shadow: none; overflow-y: auto;
+    }
+    .sidebar.open { transform: translateX(0); box-shadow: 4px 0 32px rgba(0,0,0,0.18); }
+    .sidebar-inner { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 1rem)); }
+  }
+</style>
+
+<script>
+  // Etichette in inglese (la lingua e' salvata da LangSwitcher)
+  if (localStorage.getItem('brd-lang') === 'en') {
+    document.querySelectorAll<HTMLElement>('.sidebar [data-en]').forEach((el) => { el.textContent = el.dataset.en!; });
+  }
+</script>
