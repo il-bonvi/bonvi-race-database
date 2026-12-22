@@ -35,6 +35,34 @@ const groups = [
 
     <slot />
 
+    <!-- Contatori animati. Inline e sincrono: parte prima del primo disegno.
+         Le pagine aggiornano i .db-n con window.brdCount(elemento, valore). -->
+    <script is:inline>
+      (function () {
+        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+        window.brdCount = function (el, value) {
+          if (!el) return;
+          var to = Math.round(value) || 0;
+          if (el.dataset.target === String(to)) return;
+          var from = el.dataset.target === undefined ? 0 : Number(el.textContent) || 0;
+          el.dataset.target = to;
+          cancelAnimationFrame(el._raf);
+          if (reduce.matches || document.hidden) { el.textContent = to; return; }
+          el.textContent = from;
+          var start = null;
+          el._raf = requestAnimationFrame(function step(now) {
+            if (start === null) start = now;
+            var p = Math.min((now - start) / 550, 1);
+            el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+            if (p < 1) el._raf = requestAnimationFrame(step);
+          });
+        };
+        document.querySelectorAll('.sidebar .db-n').forEach(function (el) {
+          window.brdCount(el, Number(el.textContent));
+        });
+      })();
+    </script>
+
     <nav class="sidebar-nav" aria-label="Pagine">
       {groups.map((g) => (
         <div class="nav-group">
@@ -52,11 +80,16 @@ const groups = [
 </aside>
 
 <style is:global>
+  /* z-index sopra Leaflet (controlli fino a 1000) e sopra la topbar mobile di BMAP */
   .sidebar-overlay {
-    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 99;
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1100;
     backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+    opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s;
   }
-  .sidebar-overlay.open { display: block; }
+  .sidebar-overlay.open { opacity: 1; visibility: visible; }
+  .sidebar .db-n { font-variant-numeric: tabular-nums; }
+  /* Nel passaggio tra pagine la barra laterale resta ferma */
+  @media (min-width: 769px) { .sidebar { view-transition-name: brd-sidebar; } }
 
   .sidebar {
     background: var(--bg2); border-right: 1px solid var(--border);
@@ -89,7 +122,7 @@ const groups = [
 
   @media (max-width: 768px) {
     .sidebar {
-      position: fixed !important; top: 0; left: 0; height: 100dvh !important; width: 285px; z-index: 100;
+      position: fixed !important; top: 0; left: 0; height: 100dvh !important; width: 285px; z-index: 1101;
       transform: translateX(-100%); box-shadow: none; overflow-y: auto;
     }
     .sidebar.open { transform: translateX(0); box-shadow: 4px 0 32px rgba(0,0,0,0.18); }

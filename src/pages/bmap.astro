@@ -1112,8 +1112,8 @@ import { CATEGORIA_COLORS, WT_COLOR, CAMPIONATO_MAP_COLORS } from '../lib/gare.j
     });
     _gridDirty=false; // buildAllPolylines chiama buildGrid internamente
     buildAllPolylines();
-    counter.textContent=String(n);
-    if(routesCounter) routesCounter.textContent=String(visibleGpxSlugs.size);
+    (window as any).brdCount(counter,n);
+    (window as any).brdCount(routesCounter,visibleGpxSlugs.size);
     noRes.style.display=n===0?'flex':'none';
   }
 
@@ -1302,7 +1302,7 @@ import { CATEGORIA_COLORS, WT_COLOR, CAMPIONATO_MAP_COLORS } from '../lib/gare.j
 
   :global(.maplibregl-map){z-index:0}
 
-  #map-container{flex:1;position:relative;overflow:hidden}
+  #map-container{flex:1;position:relative;overflow:hidden;isolation:isolate}
 
   #map{width:100%;height:100%}
 

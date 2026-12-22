@@ -117,6 +117,16 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
   html.i18n-pending body { visibility: hidden; }
 
+  /* ── Animazioni ── */
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }
+    /* Comparsa di elementi in risposta a un'azione (filtri, apertura anno/mese) */
+    .fade-in { animation: brd-fade-in 0.24s ease-out; }
+    .pill:active, .reset-filters:active { transform: scale(0.94); }
+  }
+  @keyframes brd-fade-in { from { opacity: 0; transform: translateY(6px); } }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;

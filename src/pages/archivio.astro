@@ -224,6 +224,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 <script>
   const state = { anno: 'all', genere: 'all', q: '', sort: 'data-asc' };
+  const animazioni = true; // qui applyAll parte solo da un'azione dell'utente
   const categorieSelezionate = new Set<string>();
   const disciplineSelezionate = new Set<string>();
   const cards = Array.from(document.querySelectorAll('.card-wrap')) as HTMLElement[];
@@ -285,6 +286,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       const matchQ = !q || titolo.includes(q) || luogo.includes(q);
 
       const show = matchAnno && matchGenere && matchCategoria && matchDisciplina && matchQ;
+      if (animazioni && show && card.style.display === 'none') card.classList.add('fade-in');
       card.style.display = show ? '' : 'none';
       if (show) {
         visible++;
@@ -294,10 +296,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       }
     });
 
-    if (counter) counter.textContent = String(visible);
-    if (routesCounter) routesCounter.textContent = String(visibleRoutes);
-    if (kmCounter) kmCounter.textContent = totalKm.toFixed(0);
-    if (dislivelloCounter) dislivelloCounter.textContent = totalDislivello.toFixed(0);
+    (window as any).brdCount(counter, visible);
+    (window as any).brdCount(routesCounter, visibleRoutes);
+    (window as any).brdCount(kmCounter, totalKm);
+    (window as any).brdCount(dislivelloCounter, totalDislivello);
 
     document.querySelectorAll('.month-group').forEach((mg: Element) => {
       const mgEl = mg as HTMLElement;
@@ -329,7 +331,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     document.querySelectorAll('.month-races').forEach((racesContainer: Element) => {
       const visible = Array.from(racesContainer.querySelectorAll('.card-wrap')).filter(c => (c as HTMLElement).style.display !== 'none') as HTMLElement[];
       visible.sort((a, b) => (rankMap.get(a) ?? 0) - (rankMap.get(b) ?? 0));
-      visible.forEach(c => racesContainer.appendChild(c));
+      const attuale = Array.from(racesContainer.querySelectorAll('.card-wrap')).filter(c => (c as HTMLElement).style.display !== 'none');
+      if (visible.every((c, i) => c === attuale[i])) return;
+      visible.forEach(c => {
+        if (animazioni) c.classList.add('fade-in');
+        racesContainer.appendChild(c);
+      });
     });
   }
 

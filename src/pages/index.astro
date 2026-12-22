@@ -13,10 +13,19 @@ gare = gare.filter((g: any) => g.tipo !== 'tappa');
 
 gare.sort((a: any, b: any) => new Date(b.data).getTime() - new Date(a.data).getTime());
 
-const totKm = gare.reduce((s, g) => s + (Number(g.distanza_km) || 0), 0);
+// L'HTML esce già con le sole prossime gare, così non si vede l'archivio al caricamento.
+// Margine di 2 giorni sulla data di build: il taglio esatto lo fa lo script sotto la timeline.
+const buildCutoff = Date.now() - 2 * 86400000;
+const dataFine = (g: any) => new Date(dateRange(g).end || dateRange(g).start || 0).getTime();
+const giaPassata = (g: any) => dataFine(g) < buildCutoff;
+const prossime = gare.filter((g: any) => !giaPassata(g));
+const nascondi = (tutte: boolean) => (tutte ? 'display: none' : undefined);
+
+const totKm = prossime.reduce((s, g) => s + (Number(g.distanza_km) || 0), 0);
+const totDislivello = prossime.reduce((s, g) => s + (Number(g.dislivello_m) || 0), 0);
 
 // Conta le tappe delle corse a tappa come percorsi separati
-const totPercorsi = gare.reduce((s, g) => {
+const totPercorsi = prossime.reduce((s, g) => {
   if ((g.tipo === 'corsa_a_tappe' || g.tipo === 'campionato') && g.tappe?.length > 0) {
     return s + g.tappe.length;
   }
@@ -62,7 +71,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
       <div class="db-stats">
         <div class="db-stat">
-          <span class="db-n" id="count-visible">{gare.length}</span>
+          <span class="db-n" id="count-visible">{prossime.length}</span>
           <span class="db-l" data-i18n="stat_races">corse</span>
         </div>
         <div class="db-stat">
@@ -74,7 +83,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
           <span class="db-l" data-i18n="stat_km">km totali</span>
         </div>
         <div class="db-stat">
-          <span class="db-n" id="dislivello-visible">{gare.reduce((s, g) => s + (Number(g.dislivello_m) || 0), 0).toFixed(0)}</span>
+          <span class="db-n" id="dislivello-visible">{totDislivello.toFixed(0)}</span>
           <span class="db-l" data-i18n="stat_elev">m dislivello totali</span>
         </div>
       </div>
@@ -154,7 +163,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
           const yearTotalRaces = months.reduce((sum, m) => sum + m.races.length, 0);
           const isCurrentYear = year === currentYear;
           return (
-            <div class={`year-group ${isCurrentYear ? 'expanded' : 'collapsed'}`} data-year={year}>
+            <div class={`year-group ${isCurrentYear ? 'expanded' : 'collapsed'}`} data-year={year} style={nascondi(months.every((m: any) => m.races.every(giaPassata)))}>
               <button class="year-header" data-year-toggle={year} aria-expanded={isCurrentYear ? 'true' : 'false'}>
                 <span class="year-chevron" aria-hidden="true">▼</span>
                 <span class="year-label"><strong>{year}</strong></span>
@@ -164,7 +173,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
                 {months.map(({ month, races, monthKey }: any) => {
                   const isCurrentMonth = isCurrentYear && month === currentMonth;
                   return (
-                    <div class="month-group expanded" data-month={monthKey}>
+                    <div class="month-group expanded" data-month={monthKey} style={nascondi(races.every(giaPassata))}>
                       <button class="month-header" data-month-toggle={monthKey} aria-expanded="true">
                         <span class="month-chevron" aria-hidden="true">▼</span>
                         <span class="month-label" data-i18n-month={month}>{MONTH_NAMES[month]}</span>
@@ -173,6 +182,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
                       <div class="month-races" style="display: grid;">
                         {races.map((g: any) => (
                           <div class="card-wrap"
+                            style={nascondi(giaPassata(g))}
                             data-anno={new Date(g.data).getFullYear()}
                             data-genere={g.genere ?? ''}
                             data-categoria={g.categoria ?? ''}
@@ -185,7 +195,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
                             data-dislivello={g.dislivello_m ?? 0}
                             data-percorsi={((g.tipo === 'corsa_a_tappe' || g.tipo === 'campionato') && g.tappe?.length > 0) ? g.tappe.length : 1}
                             data-month={monthKey}
-                            data-date={new Date(dateRange(g).end || dateRange(g).start || 0).getTime()}
+                            data-date={dataFine(g)}
                             data-tipo={g.tipo ?? ''}
                             data-tappe-json={JSON.stringify(g.tappe?.map((t: any) => ({ disciplina: t.disciplina })) ?? [])}
                           >
@@ -202,6 +212,31 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         })
       )}
     </div>
+
+    <!-- Taglio esatto sulla data di oggi, prima del primo disegno (il sito può essere stato pubblicato giorni fa) -->
+    <script is:inline>
+      (function () {
+        var oggi = new Date(); oggi.setHours(0, 0, 0, 0);
+        var tot = { n: 0, percorsi: 0, km: 0, d: 0 };
+        document.querySelectorAll('#gare-timeline .card-wrap').forEach(function (c) {
+          var futura = Number(c.dataset.date) >= oggi.getTime();
+          c.style.display = futura ? '' : 'none';
+          if (!futura) return;
+          tot.n++;
+          tot.percorsi += Number(c.dataset.percorsi) || 1;
+          tot.km += Number(c.dataset.km) || 0;
+          tot.d += Number(c.dataset.dislivello) || 0;
+        });
+        document.querySelectorAll('#gare-timeline .month-group, #gare-timeline .year-group').forEach(function (g) {
+          var piena = Array.from(g.querySelectorAll('.card-wrap')).some(function (c) { return c.style.display !== 'none'; });
+          g.style.display = piena ? '' : 'none';
+        });
+        window.brdCount(document.getElementById('count-visible'), tot.n);
+        window.brdCount(document.getElementById('routes-visible'), tot.percorsi);
+        window.brdCount(document.getElementById('km-visible'), tot.km);
+        window.brdCount(document.getElementById('dislivello-visible'), tot.d);
+      })();
+    </script>
 
     <div class="no-results" id="no-results" style="display:none">
       <div class="empty-icon">◎</div>
@@ -222,6 +257,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 <script>
   const state = { anno: 'all', genere: 'all', q: '', sort: 'data-asc' };
+  let animazioni = false; // attive solo dopo il primo filtro
   const categorieSelezionate = new Set<string>();
   const disciplineSelezionate = new Set<string>();
   const cards = Array.from(document.querySelectorAll('.card-wrap')) as HTMLElement[];
@@ -239,6 +275,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       const isExpanded = group.classList.toggle('expanded');
       group.classList.toggle('collapsed', !isExpanded);
       races.style.display = isExpanded ? 'flex' : 'none';
+      races.classList.add('fade-in');
       (btn as HTMLElement).setAttribute('aria-expanded', String(isExpanded));
     });
   });
@@ -250,6 +287,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       const isExpanded = group.classList.toggle('expanded');
       group.classList.toggle('collapsed', !isExpanded);
       races.style.display = isExpanded ? 'grid' : 'none';
+      races.classList.add('fade-in');
       (btn as HTMLElement).setAttribute('aria-expanded', String(isExpanded));
     });
   });
@@ -311,6 +349,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       const isFuture = cardDate >= today;
 
       const show = matchAnno && matchGenere && matchCategoria && matchDisciplina && matchQ && isFuture;
+      if (animazioni && show && card.style.display === 'none') card.classList.add('fade-in');
       card.style.display = show ? '' : 'none';
       if (show) {
         visible++;
@@ -320,10 +359,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       }
     });
 
-    counter.textContent = String(visible);
-    routesCounter.textContent = String(visibleRoutes);
-    kmCounter.textContent = totalKm.toFixed(0);
-    dislivelloCounter.textContent = totalDislivello.toFixed(0);
+    (window as any).brdCount(counter, visible);
+    (window as any).brdCount(routesCounter, visibleRoutes);
+    (window as any).brdCount(kmCounter, totalKm);
+    (window as any).brdCount(dislivelloCounter, totalDislivello);
 
     // Show/hide month groups and year groups
     document.querySelectorAll('.month-group').forEach((mg: Element) => {
@@ -364,7 +403,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     document.querySelectorAll('.month-races').forEach((racesContainer: Element) => {
       const visible = Array.from(racesContainer.querySelectorAll('.card-wrap')).filter(c => (c as HTMLElement).style.display !== 'none') as HTMLElement[];
       visible.sort((a, b) => (rankMap.get(a) ?? 0) - (rankMap.get(b) ?? 0));
-      visible.forEach(c => racesContainer.appendChild(c));
+      const attuale = Array.from(racesContainer.querySelectorAll('.card-wrap')).filter(c => (c as HTMLElement).style.display !== 'none');
+      if (visible.every((c, i) => c === attuale[i])) return;
+      visible.forEach(c => {
+        if (animazioni) c.classList.add('fade-in');
+        racesContainer.appendChild(c);
+      });
     });
   }
 
@@ -476,6 +520,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
   // Applica i filtri al caricamento della pagina per nascondere le gare passate
   applyAll();
+  animazioni = true;
 
   // ── i18n runtime ──────────────────────────────
   // Inline minimal i18n to avoid ES module import issues with Astro scripts
