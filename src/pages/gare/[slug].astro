@@ -407,13 +407,16 @@ const backLabel = isTappa && gara.corsa_a_tappe_titolo
       font-family: var(--font-display);
       font-size: 1.1rem; font-weight: 700; letter-spacing: 0.01em;
       color: var(--text);
+      line-height: 1.15; min-width: 10rem;
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
     }
     .bar-title-with-stages {
       display: flex; align-items: center; gap: 0.75rem;
       flex: 1; overflow: hidden;
     }
     .bar-stages {
-      display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0;
+      display: flex; align-items: center; gap: 0.35rem; min-width: 0;
+      overflow-x: auto; scrollbar-width: thin;
     }
     .bar-stages-links { display: flex; gap: 0.3rem; }
     .bar-stage-link {
@@ -626,19 +629,26 @@ const backLabel = isTappa && gara.corsa_a_tappe_titolo
 
     @media (max-width: 768px) {
       .top-bar {
-        padding: 0 0.75rem;
-        gap: 0.5rem;
+        flex-wrap: wrap; height: auto;
+        padding: 0.45rem 0.75rem 0.55rem;
+        gap: 0.35rem 0.6rem;
         font-size: 0.85em;
       }
       body { height: 100vh; height: 100dvh; }
       .back { font-size: 0.6rem; max-width: 100px; }
       .bar-cat { display: none; }
-      .bar-divider:not(:first-of-type) { display: none; }
-      .bar-stages { display: none; }
-      .bar-title { font-size: 0.9rem; }
-      .bar-route-nav { max-width: 50vw; }
+      .bar-divider { display: none; }
+      /* 1ª riga: indietro + titolo · 2ª: dati · 3ª: tappe / anni / categorie */
+      .bar-title-with-stages { display: contents; }
+      .bar-title {
+        flex: 1; min-width: 0; font-size: 1rem;
+      }
+      .bar-stats { order: 1; flex-basis: 100%; justify-content: space-between; gap: 0.6rem; }
+      .bstat { flex-direction: row; align-items: baseline; gap: 0.3rem; }
+      .bar-stages, .bar-route-nav { order: 2; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; }
+      .bar-stage-link { min-width: 2.4rem; text-align: center; padding-block: 0.45rem; border: 1px solid var(--border); border-radius: 2px; }
+      .bar-stage-link.current { padding-block: 0.45rem; border-color: var(--accent); }
       .bar-route-link { padding-block: 0.45rem; }
-      .bar-stats { gap: 0.6rem; }
       .bstat-v { font-size: 0.75rem; }
       .bstat-l { font-size: 0.6rem; }
       .recap-body { padding: 1.25rem 1rem; }
@@ -996,6 +1006,17 @@ const backLabel = isTappa && gara.corsa_a_tappe_titolo
       )}
     </div>
   </div>
+
+  <!-- Porta in vista la tappa / edizione / categoria selezionata -->
+  <script is:inline>
+    (function () {
+      var current = document.querySelector('.top-bar .bar-stage-link.current, .top-bar .bar-route-link.current');
+      var strip = current && current.closest('.bar-stages, .bar-route-nav');
+      if (!strip) return;
+      var a = current.getBoundingClientRect(), b = strip.getBoundingClientRect();
+      strip.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+    })();
+  </script>
 
   {isContenitore ? (
     <!-- ── RECAP PAGE: corsa a tappe / campionato ──────────────────────────── -->
