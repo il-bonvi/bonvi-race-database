@@ -942,6 +942,7 @@
                 .attr('stroke-width', 2);
             
             document.getElementById('climb-detail-chart').classList.add('active');
+            if (typeof updateClimbPrediction === 'function') updateClimbPrediction(climb);
         }
         
         // Event listener per lo slider

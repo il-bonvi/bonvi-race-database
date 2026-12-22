@@ -21,7 +21,8 @@ GPX → race_utils.py → JSON in gare-sorgenti → deploy copia in public/gare-
 - [slug].astro (1407): frontmatter 1-260, style 309-870, script 871, 1149
 - bmap.astro (1349): frontmatter 1-195, script 318-1246, style 1246
 - come-rilevate-salite.astro (868): script 191-719, style 719
-- public/viewer/ (ex monolite gara.html): core-state (stato, smoothing), core-data (LTTB, getDisplayData, processRoute → hook showRoute), core-stats (updateStats), core-map (initMap), core-streetview, core-elevation (buildElevationChart), core-climbs (rilevamento salite, UI, dettaglio, drawClimbsOnMap); gara.js (giri, Scarica GPX, caricamento ?gara=slug, showRoute); gara.css (giri, Scarica GPX, #load-error). Caricati in ordine da gara.html con ?v= di cache busting. I core-*.js e core.css vanno tenuti identici alla repo standalone (index.html + standalone.js/css)
+- public/viewer/ (ex monolite gara.html): core-state (stato, smoothing), core-data (LTTB, getDisplayData, processRoute → hook showRoute), core-stats (updateStats), core-map (initMap), core-streetview, core-elevation (buildElevationChart), core-climbs (rilevamento salite, UI, dettaglio, drawClimbsOnMap), core-predict (tempo/velocità/VAM nel dettaglio salita; default in PREDICT_DEFAULTS; si costruisce da solo); gara.js (giri, Scarica GPX, caricamento ?gara=slug, showRoute); gara.css (giri, Scarica GPX, #load-error). Caricati in ordine da gara.html con ?v= di cache busting. I core-*.js e core.css vanno tenuti identici alla repo standalone (index.html + standalone.js/css)
+- Da fare: portare core-predict (file, riga in core-climbs, stile in core.css, script) nella repo standalone; calcolo inverso tempo → W/kg; eventuali tempi per sezioni
 - gare.js (410): countryFlagCode 196, prove 295-364, paeseNome 316
 
 ## Sync

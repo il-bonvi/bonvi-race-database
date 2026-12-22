@@ -253,7 +253,7 @@
     <!-- Script: core-*.js (condivisi, uno per area) + gara (solo questa versione), in ordine -->
     <script>
         (function () {
-            ['core-state', 'core-data', 'core-stats', 'core-map', 'core-streetview', 'core-elevation', 'core-climbs', 'gara'].forEach(function (f) {
+            ['core-state', 'core-data', 'core-stats', 'core-map', 'core-streetview', 'core-elevation', 'core-predict', 'core-climbs', 'gara'].forEach(function (f) {
                 document.write('<script src="' + window.__viewerAsset(f + '.js') + '"><\/script>');
             });
         })();
