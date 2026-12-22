@@ -188,13 +188,6 @@
             border-radius: 0 0 8px 8px;
         }
 
-        /* Altezza massima del grafico = 50% dell'altezza finestra (su schermi bassi lascia spazio allo scroll) */
-        #elevation-chart {
-            max-width: calc(50vh * 900 / 290);
-            margin-left: auto;
-            margin-right: auto;
-        }
-
         /* Quando si scrolla a un elemento (es. dettaglio salita) non finisce sotto l'altimetria fissa */
         #climb-detail-chart, #climbs-section { scroll-margin-top: calc(var(--elev-sticky-h, 0px) + 8px); }
 

@@ -81,6 +81,7 @@
         while (w.nextNode()) if (w.currentNode.nodeValue.trim()) gira(w.currentNode, true);
     };
 
+    function avvia() {
     if (document.querySelector('.sidebar[data-sezione="database"]')) {
         var parti = function () { document.querySelectorAll('.sidebar .brand, .sidebar .db-l').forEach(cerca); };
         if (document.querySelector('.sidebar[data-attendi]')) window.addEventListener('brd-libera', parti, { once: true });
@@ -94,4 +95,12 @@
     });
     nuovi.observe(document.body, { childList: true, subtree: true });
     setTimeout(function () { nuovi.disconnect(); }, 5000);
+    }
+
+    // In inglese le traduzioni arrivano con gli script di pagina: si parte dopo, sul testo già tradotto
+    var lingua = null;
+    try { lingua = localStorage.getItem('brd-lang'); } catch (e) {}
+    if (lingua && lingua !== 'it' && document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { requestAnimationFrame(avvia); });
+    } else avvia();
 })();

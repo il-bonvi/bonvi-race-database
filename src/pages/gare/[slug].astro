@@ -890,12 +890,23 @@ const backLabel = isTappa && gara.corsa_a_tappe_titolo
       </div>
     )}
     <a href={backHref} class="back">{backLabel}</a>
-    <script is:inline define:vars={{ base, backHref: isTappa && gara.corsa_a_tappe_slug ? `${base}/gare/${gara.corsa_a_tappe_slug}/` : `${base}/` }}>
+    <script is:inline define:vars={{ base, isTappa }}>
     (function() {
-      var ref = document.referrer;
       var backLink = document.querySelector('.back');
       if (!backLink) return;
-      if (ref && ref.includes('/archivio')) {
+      var ref = document.referrer;
+      var daArchivio = ref.indexOf(base + '/archivio') !== -1;
+      // Passando tra edizioni, categorie o tappe il referrer è un'altra gara:
+      // la provenienza dall'archivio si ricorda per la scheda del browser.
+      // Le tappe tornano alla loro corsa, salvo arrivo diretto dall'archivio.
+      if (!isTappa) {
+        try {
+          if (daArchivio) sessionStorage.setItem('brd-da-archivio', '1');
+          else if (ref.indexOf(location.origin + base + '/') === 0 && ref.indexOf(base + '/gare/') === -1) sessionStorage.removeItem('brd-da-archivio');
+          daArchivio = sessionStorage.getItem('brd-da-archivio') === '1';
+        } catch (e) {}
+      }
+      if (daArchivio) {
         backLink.href = base + '/archivio/';
         backLink.textContent = '← Archivio';
       }

@@ -1,4 +1,22 @@
 
+        // Larghezza del viewBox: 900, ma più larga se il grafico altrimenti supererebbe in altezza
+        // metà finestra (o 445 px, come con la pagina a 1400 px). Così sugli schermi grandi si allunga senza ingrandirsi.
+        function elevationViewWidth(container) {
+            const maxH = Math.min(window.innerHeight * 0.5, 445);
+            return Math.max(900, Math.round((container.clientWidth || 0) * 290 / maxH));
+        }
+
+        let _elevResizeTimer = null;
+        window.addEventListener('resize', () => {
+            clearTimeout(_elevResizeTimer);
+            _elevResizeTimer = setTimeout(() => {
+                const el = document.getElementById('elevation-chart');
+                if (el && routeData && window._elevW && elevationViewWidth(el) !== window._elevW) {
+                    buildElevationChart(window._currentZoomDomain);
+                }
+            }, 200);
+        });
+
               function buildElevationChart(zoomDomain) {
             window._currentZoomDomain = zoomDomain || null;
             const pts = routeData.points;
@@ -12,7 +30,9 @@
             if (_zoomStartMarker) { map.removeLayer(_zoomStartMarker); _zoomStartMarker = null; }
             if (_zoomEndMarker)   { map.removeLayer(_zoomEndMarker);   _zoomEndMarker = null; }
 
-            const totalW = 900;
+            const totalW = elevationViewWidth(container);
+            window._elevW = totalW;
+            container.style.aspectRatio = `${totalW} / 290`;
             const totalH = 290;
             const margin = { top: 20, right: 30, bottom: 50, left: 60 };
             const W = totalW - margin.left - margin.right;
@@ -367,7 +387,7 @@
                 event.preventDefault();
                 event.stopPropagation();
                 const rect = svgNode.getBoundingClientRect();
-                const scaleX = 900 / (rect.width || 900);
+                const scaleX = window._elevW / (rect.width || window._elevW);
                 const mx = (event.clientX - rect.left) * scaleX - margin.left;
                 if (mx < 0 || mx > W) return;
                 const distKm = xScale.invert(mx);

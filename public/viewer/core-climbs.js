@@ -134,7 +134,7 @@
             let hidden = 0;
             const yS = window._elevYScale, m = window._elevMargin;
             if (yS && m && window._elevMaxEle != null && chart.clientWidth > 0) {
-                const k = chart.clientWidth / 900;                       // px per unità del viewBox
+                const k = chart.clientWidth / window._elevW;                       // px per unità del viewBox
                 const yMax = yS.domain()[1];
                 const svgPerM = Math.abs(yS(1) - yS(0));                 // unità del viewBox per metro
                 let topVal = Math.min(yMax, window._elevMaxEle + ELEV_STICKY_HEADROOM_M);
@@ -807,18 +807,56 @@
                         .attr('stroke', 'none');
                 }
                 
-                // PERCENTUALE IN BASSO
-                const midX = (x1 + x2) / 2;
-                
-                g.append('text')
-                    .attr('x', midX)
-                    .attr('y', chartHeight + Math.round(margin.bottom * 0.42))
-                    .attr('text-anchor', 'middle')
-                    .attr('fill', '#444')
-                    .attr('font-size', isMobile ? '9px' : '11px')
-                    .attr('font-weight', 'bold')
-                    .text(`${section.grade.toFixed(1)}%`);
             });
+            
+            // PERCENTUALI IN BASSO: se un blocco è troppo stretto per la sua scritta,
+            // si unisce ai successivi e si mostra la pendenza media dell'intero tratto
+            const gradeSize = isMobile ? 10.5 : 12;
+            const gradeFont = "'Barlow Condensed', 'Arial Narrow', sans-serif";
+            const measure = document.createElement('canvas').getContext('2d');
+            measure.font = `600 ${gradeSize}px ${gradeFont}`;
+            const gradeText = group => {
+                const length = group.reduce((sum, s) => sum + s.distance, 0);
+                const grade = group.reduce((sum, s) => sum + s.grade * s.distance, 0) / (length || 1);
+                return `${grade.toFixed(1)}%`;
+            };
+            const groupStart = group => xScale(group[0].startDist);
+            const groupEnd = group => xScale(group[group.length - 1].endDist);
+            
+            const labelGroups = [];
+            let pending = [];
+            sectionData.forEach(section => {
+                pending.push(section);
+                if (measure.measureText(gradeText(pending)).width + 3 <= groupEnd(pending) - groupStart(pending)) {
+                    labelGroups.push(pending);
+                    pending = [];
+                }
+            });
+            // l'eventuale coda entra nell'ultimo tratto
+            if (pending.length) labelGroups.push((labelGroups.pop() || []).concat(pending));
+            
+            labelGroups.forEach(group => {
+                g.append('text')
+                    .attr('x', (groupStart(group) + groupEnd(group)) / 2)
+                    .attr('y', chartHeight + Math.round(margin.bottom * 0.45))
+                    .attr('text-anchor', 'middle')
+                    .attr('fill', '#333')
+                    .attr('font-family', gradeFont)
+                    .attr('font-size', `${gradeSize}px`)
+                    .attr('font-weight', 600)
+                    .text(gradeText(group));
+            });
+            
+            // Se qualche scritta copre più blocchi, dei trattini segnano i limiti dei tratti
+            if (labelGroups.length < sectionData.length) {
+                [groupStart(labelGroups[0]), ...labelGroups.map(groupEnd)].forEach(x => {
+                    g.append('line')
+                        .attr('x1', x).attr('x2', x)
+                        .attr('y1', chartHeight).attr('y2', chartHeight + 5)
+                        .attr('stroke', '#555')
+                        .attr('stroke-width', 1);
+                });
+            }
             
             // MARKER DI DISTANZA ogni 500m + finale
             const markers = [];
@@ -828,6 +866,10 @@
             if (markers[markers.length - 1] !== totalDist) {
                 markers.push(totalDist);
             }
+            
+            const distHalf = dist => dist.toFixed(1).length * 2.6;
+            const endLeft = xScale(totalDist) - distHalf(totalDist);
+            let lastDistRight = -Infinity;
             
             markers.forEach(dist => {
                 const x = xScale(dist);
@@ -851,6 +893,8 @@
                     .attr('opacity', 0.6);
                 
                 // Label distanza
+                if (dist !== totalDist && (x - distHalf(dist) < lastDistRight + 4 || x + distHalf(dist) + 4 > endLeft)) return;
+                lastDistRight = x + distHalf(dist);
                 g.append('text')
                     .attr('x', x)
                     .attr('y', chartHeight + Math.round(margin.bottom * 0.79))

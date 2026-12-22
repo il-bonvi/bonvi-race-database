@@ -261,9 +261,9 @@
                 if (!window._elevXScale || !window._elevMargin || !window._updateElevHover) return;
                 const touch = e.touches[0];
                 const rect = elevContainer.getBoundingClientRect();
-                const scaleX = 900 / (rect.width || 900);
+                const scaleX = window._elevW / (rect.width || window._elevW);
                 const mx = (touch.clientX - rect.left) * scaleX - window._elevMargin.left;
-                const maxX = 900 - window._elevMargin.left - window._elevMargin.right;
+                const maxX = window._elevW - window._elevMargin.left - window._elevMargin.right;
                 if (mx >= 0 && mx <= maxX) {
                     window._updateElevHover(touch.clientX, touch.clientY, mx);
                 }

@@ -48,6 +48,16 @@
 
     .load-error { padding: 1.5rem 1rem; text-align: center; }
 
+/* Schermi larghi: la pagina segue la larghezza dello schermo. Cambiano solo i lati:
+   altezze e spaziature verticali restano quelle di core.css */
+@media (min-width: 769px) {
+    .container {
+        max-width: none;
+        padding-left: max(0.5rem, min(2.5vw, calc((100% - 1400px) / 2)));
+        padding-right: max(0.5rem, min(2.5vw, calc((100% - 1400px) / 2)));
+    }
+}
+
 /* Ingresso della pagina: i blocchi salgono in sequenza */
 @media (prefers-reduced-motion: no-preference) {
     #data-content > * { animation: brd-entra 0.5s ease-out backwards; }
