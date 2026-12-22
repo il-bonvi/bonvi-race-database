@@ -408,7 +408,7 @@ import { CATEGORIA_COLORS, WT_COLOR, CAMPIONATO_MAP_COLORS } from '../lib/gare.j
 
   const OFFSET_PX=1.0; // uguale al weight unitario (3/n) → linee perfettamente adiacenti
 
-  const map=L.map('map',{center:[46.5,11.0],zoom:5});
+  const map=L.map('map',{center:[46.5,11.0],zoom:5,preferCanvas:true});
   const OSM_ATTR='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
   // Layer raster: light + invert (OSM con className, filtro solo sulle tile)
@@ -662,48 +662,57 @@ import { CATEGORIA_COLORS, WT_COLOR, CAMPIONATO_MAP_COLORS } from '../lib/gare.j
   const CELL_DEG = 0.00012;
   const MATCH_DIST_DEG = 0.00014; // ~15m: soglia match
 
-  type SegInfo = { entryIdx: number; lat: number; lon: number; color: string };
-  const spatialGrid = new Map<string, SegInfo[]>();
+  type SegInfo = { entryIdx: number; lat: number; lon: number; color: string; id: string };
+  const spatialGrid = new Map<number, SegInfo[]>();
 
-  const cellKey = (lat: number, lon: number) =>
-    `${Math.round(lat/CELL_DEG)},${Math.round(lon/CELL_DEG)}`;
 
-  // Popola la griglia con tutti i punti di tutte le entry
+  // Popola la griglia con tutti i punti di tutte le entry.
+  // I vicini di un punto non dipendono dallo zoom: si calcolano una volta sola (cache).
+  const viciniCache = new Map<[number,number], string[]>();
+  const cellKey = (x: number, y: number) => x * 10000000 + y; // chiave numerica: molto più veloce delle stringhe
+
   const buildGrid = () => {
     spatialGrid.clear();
+    viciniCache.clear();
     entries.forEach((e, ei) => {
       if (!e.visible) return;
       raceColors(e.gara).forEach((col: string) => {
+        const id = `${ei}:${col}`;
         e.rawPtsList.forEach((pts: [number,number][]) => {
           pts.forEach((pt) => {
-            const k = cellKey(pt[0], pt[1]);
-            if (!spatialGrid.has(k)) spatialGrid.set(k, []);
-            spatialGrid.get(k)!.push({ entryIdx: ei, lat: pt[0], lon: pt[1], color: col });
+            const k = cellKey(Math.round(pt[0]/CELL_DEG), Math.round(pt[1]/CELL_DEG));
+            let cella = spatialGrid.get(k);
+            if (!cella) spatialGrid.set(k, cella = []);
+            cella.push({ entryIdx: ei, lat: pt[0], lon: pt[1], color: col, id });
           });
         });
       });
     });
   };
 
-  // Per un punto (lat,lon), restituisce i colori di entry DIVERSE presenti nelle celle vicine entro soglia
-  const nearbyColors = (lat: number, lon: number, selfEntryIdx: number): string[] => {
+  // Colori di entry DIVERSE presenti nelle celle vicine entro soglia
+  const nearbyColors = (pt: [number,number], selfEntryIdx: number): string[] => {
+    const gia = viciniCache.get(pt);
+    if (gia) return gia;
+    const [lat, lon] = pt;
+    const x = Math.round(lat/CELL_DEG), y = Math.round(lon/CELL_DEG);
+    const soglia = MATCH_DIST_DEG * MATCH_DIST_DEG;
     const found = new Map<string, string>();
-    for (let dlat = -1; dlat <= 1; dlat++) {
-      for (let dlon = -1; dlon <= 1; dlon++) {
-        const k = `${Math.round(lat/CELL_DEG)+dlat},${Math.round(lon/CELL_DEG)+dlon}`;
-        const infos = spatialGrid.get(k);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const infos = spatialGrid.get(cellKey(x + dx, y + dy));
         if (!infos) continue;
-        infos.forEach(info => {
-          if (info.entryIdx === selfEntryIdx) return;
-          const dist = Math.sqrt(Math.pow(lat - info.lat, 2) + Math.pow(lon - info.lon, 2));
-          if (dist <= MATCH_DIST_DEG) {
-            const key = `${info.entryIdx}:${info.color}`;
-            if (!found.has(key)) found.set(key, info.color);
-          }
-        });
+        for (let i = 0; i < infos.length; i++) {
+          const info = infos[i];
+          if (info.entryIdx === selfEntryIdx || found.has(info.id)) continue;
+          const a = lat - info.lat, b = lon - info.lon;
+          if (a*a + b*b <= soglia) found.set(info.id, info.color);
+        }
       }
     }
-    return [...new Set(found.values())];
+    const colori = [...new Set(found.values())];
+    viciniCache.set(pt, colori);
+    return colori;
   };
 
   const makeOffsetPoly = (
@@ -777,9 +786,9 @@ import { CATEGORIA_COLORS, WT_COLOR, CAMPIONATO_MAP_COLORS } from '../lib/gare.j
   };
 
   // Costruisce le polyline per TUTTE le entry visibili, con rilevazione sovrapposizioni
-  const buildAllPolylines = () => {
+  const buildAllPolylines = (grigliaPronta = false) => {
     entries.forEach(clearPolylines);
-    buildGrid();
+    if(!grigliaPronta) buildGrid();
 
     const allCatOrder = ['Elite','U23','Junior','Allievi'];
     const hasVisiblePolyline = new Map<any, boolean>(); // Traccia se entry ha almeno 1 polyline visibile
@@ -824,7 +833,7 @@ import { CATEGORIA_COLORS, WT_COLOR, CAMPIONATO_MAP_COLORS } from '../lib/gare.j
 
           rawPts.forEach((pt) => {
             // Colori di altre entry vicine
-            const others = nearbyColors(pt[0], pt[1], ei);
+            const others = nearbyColors(pt, ei);
             // Insieme totale ordinato per categoria
             const allColorsSet = new Set([...myColors, ...others]);
             const allColors = allCatOrder
@@ -945,7 +954,24 @@ import { CATEGORIA_COLORS, WT_COLOR, CAMPIONATO_MAP_COLORS } from '../lib/gare.j
   });
 
   // Rendering iniziale con rilevazione sovrapposizioni
-  buildAllPolylines();
+  const tuttiIPunti = entries.flatMap(e=>e.rawPtsList.flat());
+  const inquadra = tuttiIPunti.length ? tuttiIPunti : entries.flatMap(e=>e.startMarkers.map((m:any)=>m.getLatLng()));
+  if(inquadra.length) map.fitBounds(L.latLngBounds(inquadra as any),{padding:[40,40],animate:false});
+  // Primo calcolo dei tratti sovrapposti a porzioni di 30 ms, per non bloccare la pagina
+  buildGrid();
+  let inizioPorzione = performance.now();
+  for (let ei = 0; ei < entries.length; ei++) {
+    for (const pts of entries[ei].rawPtsList) {
+      for (const pt of pts) {
+        nearbyColors(pt, ei);
+        if (performance.now() - inizioPorzione > 30) {
+          await new Promise(r => setTimeout(r, 0));
+          inizioPorzione = performance.now();
+        }
+      }
+    }
+  }
+  buildAllPolylines(true);
 
   // A zoomend: la griglia non cambia, ma gli offset sì → ricostruisce solo le polyline
   // senza ricalcolare la griglia (performance)
@@ -990,7 +1016,7 @@ import { CATEGORIA_COLORS, WT_COLOR, CAMPIONATO_MAP_COLORS } from '../lib/gare.j
               runPts = [];
             };
             rawPts.forEach((pt) => {
-              const others = nearbyColors(pt[0], pt[1], ei);
+              const others = nearbyColors(pt, ei);
               const allColorsSet = new Set([...myColors, ...others]);
               const allColors = allCatOrder2.map(c=>catColor[c]).filter(col=>col&&allColorsSet.has(col)) as string[];
               [...others, ...myColors].forEach(col=>{if(!allColors.includes(col))allColors.push(col);});
@@ -1023,15 +1049,6 @@ import { CATEGORIA_COLORS, WT_COLOR, CAMPIONATO_MAP_COLORS } from '../lib/gare.j
       }
     }
   });
-
-  if(entries.length>0){
-    const allPolys=entries.flatMap(e=>e.polylines);
-    if(allPolys.length>0) map.fitBounds(L.featureGroup(allPolys).getBounds(),{padding:[40,40]});
-    else {
-      const allStarts=entries.flatMap(e=>e.startMarkers);
-      if(allStarts.length>0) map.fitBounds(L.featureGroup(allStarts).getBounds(),{padding:[60,60]});
-    }
-  }
 
   const isVis=(g:any)=>{
     const q=state.q.toLowerCase();
@@ -1073,7 +1090,52 @@ import { CATEGORIA_COLORS, WT_COLOR, CAMPIONATO_MAP_COLORS } from '../lib/gare.j
     return disciplineSelezionate.has(firstTappa.disciplina);
   }
 
+  const lineeAccese = () => new Map<any, any[]>(
+    entries.map((e: any) => [e, e.polylines.filter((p: any) => map.hasLayer(p))] as [any, any[]]).filter(x => x[1].length));
+  const markerAccesi = () => new Map<any, HTMLElement>(
+    entries.flatMap((e: any) => e.startMarkers).filter((m: any) => map.hasLayer(m)).map((m: any) => [m, m._icon]));
+
+  const tween = (durata: number, passo: (p: number) => void, fine?: () => void) => {
+    let inizio = 0;
+    requestAnimationFrame(function step(t) {
+      if (!inizio) inizio = t;
+      const p = Math.min((t - inizio) / durata, 1);
+      passo(p);
+      if (p < 1) requestAnimationFrame(step); else fine?.();
+    });
+  };
+
+  // Anima SOLO ciò che si accende o si spegne: le gare invariate restano ferme
+  function sfumaDifferenze(primaLinee: Map<any, any[]>, primaMarker: Map<any, HTMLElement>) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dopo = lineeAccese();
+    const entrano: [any, number][] = [];
+    dopo.forEach((linee, e) => {
+      if (!primaLinee.has(e)) linee.forEach(p => { entrano.push([p, p.options.opacity]); p.setStyle({ opacity: 0 }); });
+    });
+    const escono: [any, number][] = [];
+    primaLinee.forEach((linee, e) => {
+      if (!dopo.has(e)) linee.forEach(p => { escono.push([p, p.options.opacity]); p.addTo(map); });
+    });
+    if (entrano.length || escono.length) tween(450,
+      v => {
+        entrano.forEach(([p, o]) => p.setStyle({ opacity: o * v }));
+        escono.forEach(([p, o]) => p.setStyle({ opacity: o * (1 - v) }));
+      },
+      () => escono.forEach(([p, o]) => { map.removeLayer(p); p.options.opacity = o; }));
+
+    const ora = markerAccesi();
+    ora.forEach((icona, m) => { if (!primaMarker.has(m)) icona?.animate([{ opacity: 0 }, { opacity: 1 }], 450); });
+    primaMarker.forEach((icona, m) => {
+      if (ora.has(m) || !icona) return;
+      const copia = icona.cloneNode(true) as HTMLElement;
+      map.getPane('markerPane')!.appendChild(copia);
+      copia.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, fill: 'forwards' }).onfinish = () => copia.remove();
+    });
+  }
+
   function applyAll(){
+    const primaLinee = lineeAccese(), primaMarker = markerAccesi();
     let n=0;
     const visibleGpxSlugs = new Set<string>();
     
@@ -1113,6 +1175,7 @@ import { CATEGORIA_COLORS, WT_COLOR, CAMPIONATO_MAP_COLORS } from '../lib/gare.j
     _gridDirty=false; // buildAllPolylines chiama buildGrid internamente
     buildAllPolylines();
     (window as any).brdCount(counter,n);
+    sfumaDifferenze(primaLinee, primaMarker);
     (window as any).brdCount(routesCounter,visibleGpxSlugs.size);
     noRes.style.display=n===0?'flex':'none';
   }
@@ -1219,6 +1282,8 @@ import { CATEGORIA_COLORS, WT_COLOR, CAMPIONATO_MAP_COLORS } from '../lib/gare.j
   menuBtn?.addEventListener('click',()=>{sidebar.classList.add('open');overlay.classList.add('open');document.body.style.overflow='hidden';});
   overlay?.addEventListener('click',()=>{sidebar.classList.remove('open');overlay.classList.remove('open');document.body.style.overflow='';});
   document.querySelectorAll('.nav-link').forEach(b=>b.addEventListener('click',()=>{sidebar.classList.remove('open');overlay.classList.remove('open');document.body.style.overflow='';}));
+  // Percorsi disegnati: la sidebar può avviare le sue animazioni
+  window.dispatchEvent(new Event('brd-mappa-pronta'));
 })();
 </script>
 

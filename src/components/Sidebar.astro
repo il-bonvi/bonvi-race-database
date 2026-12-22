@@ -22,7 +22,7 @@ const groups = [
 
 <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
-<aside class="sidebar" id="sidebar">
+<aside class="sidebar" id="sidebar" data-attendi={current === 'bmap' ? '' : undefined} data-sezione={['home', 'archivio', 'bmap', 'campionati'].includes(current ?? '') ? 'database' : 'about'}>
   <div class="sidebar-inner">
 
     <a class="brand" href={`${base}/`} aria-label="Home">
@@ -40,26 +40,72 @@ const groups = [
     <script is:inline>
       (function () {
         var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+        var els = Array.from(document.querySelectorAll('.sidebar .db-n'));
+        var prev = [];
+        try { prev = JSON.parse(sessionStorage.getItem('brd-n')) || []; } catch (e) {}
+        var pronto = false, visibile = !window.IntersectionObserver;
+        function anima(el) {
+          var from = Number(el.textContent) || 0, to = Number(el.dataset.target);
+          cancelAnimationFrame(el._raf);
+          if (reduce.matches || from === to) { el.textContent = to; return; }
+          var start = null;
+          el._raf = requestAnimationFrame(function step(now) {
+            if (start === null) start = now;
+            var p = Math.min((now - start) / 800, 1);
+            el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+            if (p < 1) el._raf = requestAnimationFrame(step);
+          });
+        }
         window.brdCount = function (el, value) {
           if (!el) return;
           var to = Math.round(value) || 0;
           if (el.dataset.target === String(to)) return;
-          var from = el.dataset.target === undefined ? 0 : Number(el.textContent) || 0;
           el.dataset.target = to;
-          cancelAnimationFrame(el._raf);
-          if (reduce.matches || document.hidden) { el.textContent = to; return; }
-          el.textContent = from;
-          var start = null;
-          el._raf = requestAnimationFrame(function step(now) {
-            if (start === null) start = now;
-            var p = Math.min((now - start) / 550, 1);
-            el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
-            if (p < 1) el._raf = requestAnimationFrame(step);
-          });
+          prev[els.indexOf(el)] = to;
+          try { sessionStorage.setItem('brd-n', JSON.stringify(prev)); } catch (e) {}
+          if (pronto && visibile) anima(el);
         };
-        document.querySelectorAll('.sidebar .db-n').forEach(function (el) {
-          window.brdCount(el, Number(el.textContent));
+        els.forEach(function (el, i) {
+          var finale = Number(el.textContent);
+          var da = prev[i] || 0;
+          if (Math.abs(da - finale) < finale * 0.3) da = Math.round(finale * 0.4);
+          el.textContent = da;
+          window.brdCount(el, finale);
         });
+        // Si parte a pagina mostrata (dopo la transizione) e a barra visibile (menu mobile aperto)
+        function via() { if (pronto) return; pronto = true; if (visibile) els.forEach(anima); }
+        window.addEventListener('pagereveal', function (e) {
+          if (document.querySelector('.sidebar[data-attendi]')) return;
+          if (e.viewTransition) e.viewTransition.finished.finally(via); else via();
+        }, { once: true });
+        var barra = document.querySelector('.sidebar');
+        if (barra.hasAttribute('data-attendi')) {
+          // BMAP: il caricamento della mappa blocca la pagina, le animazioni partono dopo
+          var libera = function () {
+            if (!barra.hasAttribute('data-attendi')) return;
+            barra.removeAttribute('data-attendi');
+            via();
+            window.dispatchEvent(new Event('brd-libera'));
+          };
+          window.addEventListener('brd-mappa-pronta', function () {
+            var calmi = 0, ultimo = 0, limite = performance.now() + 4000;
+            requestAnimationFrame(function guarda(t) {
+              calmi = ultimo && t - ultimo < 50 ? calmi + 1 : 0;
+              ultimo = t;
+              if (calmi >= 6 || t > limite) libera(); else requestAnimationFrame(guarda);
+            });
+          }, { once: true });
+          setTimeout(libera, 8000);
+        } else {
+          document.addEventListener('DOMContentLoaded', function () { setTimeout(via, 400); });
+        }
+        var box = document.querySelector('.sidebar .db-stats');
+        if (box && window.IntersectionObserver) {
+          new IntersectionObserver(function (voci) {
+            visibile = voci[voci.length - 1].isIntersecting;
+            if (visibile && pronto) els.forEach(anima);
+          }).observe(box);
+        }
       })();
     </script>
 
@@ -88,6 +134,7 @@ const groups = [
   }
   .sidebar-overlay.open { opacity: 1; visibility: visible; }
   .sidebar .db-n { font-variant-numeric: tabular-nums; }
+  .sidebar[data-attendi] :is(.brand-name, .brand-sub, .db-l) { visibility: hidden; }
   /* Nel passaggio tra pagine la barra laterale resta ferma */
   @media (min-width: 769px) { .sidebar { view-transition-name: brd-sidebar; } }
 

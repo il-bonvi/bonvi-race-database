@@ -1,3 +1,58 @@
+        // ── Animazioni BRD: tracciato e altimetria si disegnano insieme ──
+        // Agganci alle funzioni core (i core restano invariati).
+        let _disegnoFatto = window.matchMedia('(prefers-reduced-motion: reduce)').matches || !window.IntersectionObserver;
+        let _disegnoAttesa = false;
+        let _disegnoP = 0;
+
+        // Nasconde tracciato e profilo fin da subito: Leaflet li disegna dopo, al centraggio
+        if (!_disegnoFatto) document.body.classList.add('brd-disegno-attesa');
+
+        function applicaDisegno(p) {
+            const chart = document.querySelector('#elevation-chart g[clip-path]');
+            if (chart) chart.style.clipPath = p < 1 ? `inset(0 ${(1 - p) * 100}% 0 0)` : '';
+            const punti = routeData && routeData.points;
+            if (!punti || !_gradientLayers.length) return;
+            const limite = punti[punti.length - 1].dist * p;
+            _gradientLayers.forEach((l, i) => {
+                if (l._path) l._path.style.display = (p >= 1 || punti[i + 1].dist <= limite) ? '' : 'none';
+            });
+        }
+
+        function preparaDisegno() {
+            if (_disegnoFatto) return;
+            applicaDisegno(_disegnoP);
+            const el = document.getElementById('map');
+            if (_disegnoAttesa || !el) return;
+            _disegnoAttesa = true;
+            new IntersectionObserver((voci, obs) => {
+                if (!voci.some(v => v.isIntersecting)) return;
+                obs.disconnect();
+                let inizio = 0;
+                // Attesa: comparsa del pannello e centratura della mappa
+                setTimeout(() => requestAnimationFrame(function passo(t) {
+                    if (!inizio) inizio = t;
+                    const x = Math.min((t - inizio) / 1320, 1);
+                    _disegnoP = x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+                    applicaDisegno(_disegnoP);
+                    document.body.classList.remove('brd-disegno-attesa');
+                    if (x < 1) requestAnimationFrame(passo); else _disegnoFatto = true;
+                }), 300);
+            }, { threshold: 0.3 }).observe(el);
+        }
+
+        const _buildElevationBase = buildElevationChart;
+        buildElevationChart = function (...args) {
+            const out = _buildElevationBase.apply(this, args);
+            preparaDisegno();
+            return out;
+        };
+        const _drawRouteBase = drawGradientPolyline;
+        drawGradientPolyline = function (...args) {
+            const out = _drawRouteBase.apply(this, args);
+            preparaDisegno();
+            return out;
+        };
+
         function escapeXml(value) {
             return String(value)
                 .replace(/&/g, '&amp;')

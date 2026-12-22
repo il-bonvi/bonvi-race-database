@@ -256,6 +256,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 </Base>
 
 <script>
+  import { apriChiudi } from '../lib/accordion.js';
   const state = { anno: 'all', genere: 'all', q: '', sort: 'data-asc' };
   let animazioni = false; // attive solo dopo il primo filtro
   const categorieSelezionate = new Set<string>();
@@ -274,8 +275,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       const races = group.querySelector('.year-races') as HTMLElement;
       const isExpanded = group.classList.toggle('expanded');
       group.classList.toggle('collapsed', !isExpanded);
-      races.style.display = isExpanded ? 'flex' : 'none';
-      races.classList.add('fade-in');
+      apriChiudi(races as HTMLElement, isExpanded, 'flex');
       (btn as HTMLElement).setAttribute('aria-expanded', String(isExpanded));
     });
   });
@@ -286,8 +286,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       const races = group.querySelector('.month-races') as HTMLElement;
       const isExpanded = group.classList.toggle('expanded');
       group.classList.toggle('collapsed', !isExpanded);
-      races.style.display = isExpanded ? 'grid' : 'none';
-      races.classList.add('fade-in');
+      apriChiudi(races as HTMLElement, isExpanded, 'grid');
       (btn as HTMLElement).setAttribute('aria-expanded', String(isExpanded));
     });
   });
@@ -867,7 +866,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     }
     .main { padding: 1rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0.5rem)); grid-column: 1; overflow-y: auto; }
     .month-races { grid-template-columns: 1fr; }
-    .db-stats { display: none; }
+    .db-stats { gap: 0.4rem 0.6rem; }
+    .db-n { font-size: 1.05rem; }
+    .db-l { font-size: 0.5rem; }
     footer { grid-column: 1; }
   }
 </style>

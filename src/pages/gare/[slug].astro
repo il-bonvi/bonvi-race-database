@@ -850,6 +850,16 @@ const backLabel = isTappa && gara.corsa_a_tappe_titolo
       color: #fff;
     }
   </style>
+  <!-- Passaggio morbido tra pagine e tra categorie della stessa gara -->
+  <style is:inline>
+    @media (prefers-reduced-motion: no-preference) {
+      @view-transition { navigation: auto; }
+      body { animation: brd-pagina 0.4s ease-out; }
+      .top-bar ~ * { animation: brd-blocco 0.45s ease-out 0.08s backwards; }
+    }
+    @keyframes brd-pagina { from { opacity: 0; } }
+    @keyframes brd-blocco { from { opacity: 0; transform: translateY(12px); } }
+  </style>
 </head>
 <body
   class={`${isContenitore ? 'body-stage-race' : ''}${isSpecialWTRace && isCorsaATappe ? ' body-special-wt-recap' : ''}${campTheme ? ' body-campionato body-campionato-recap' : ''}${campFlagCode ? ' body-campionato-flag' : ''}`}
@@ -1406,5 +1416,6 @@ const backLabel = isTappa && gara.corsa_a_tappe_titolo
     }
   </script>
 
+  <script is:inline src={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/brd-testo.js`}></script>
 </body>
 </html>

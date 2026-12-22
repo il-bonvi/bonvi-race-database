@@ -187,6 +187,31 @@ const faqs_en = [
 </Base>
 
 <script>
+  import { apriChiudi } from '../lib/accordion.js';
+
+  // Apertura/chiusura animata delle domande (una sola aperta per volta)
+  const risposta = (d: HTMLDetailsElement) => d.querySelector('.faq-answer') as HTMLElement;
+  const chiudi = (d: HTMLDetailsElement) => {
+    d.dataset.chiude = '1';
+    apriChiudi(risposta(d), false, '', () => {
+      d.open = false;
+      risposta(d).style.display = '';
+      delete d.dataset.chiude;
+    });
+  };
+  document.querySelectorAll<HTMLDetailsElement>('.faq-item').forEach(d => {
+    d.removeAttribute('name');
+    d.querySelector('summary')!.addEventListener('click', e => {
+      e.preventDefault();
+      if (d.open && !d.dataset.chiude) return chiudi(d);
+      d.parentElement!.querySelectorAll<HTMLDetailsElement>('.faq-item[open]').forEach(a => { if (a !== d) chiudi(a); });
+      delete d.dataset.chiude;
+      d.open = true;
+      apriChiudi(risposta(d), true, '');
+      (window as any).brdGira?.(risposta(d));
+    });
+  });
+
   const menuBtn = document.getElementById('menu-btn') as HTMLElement;
   const overlay = document.getElementById('sidebar-overlay') as HTMLElement;
   const sidebar = document.getElementById('sidebar') as HTMLElement;
@@ -271,6 +296,7 @@ const faqs_en = [
   .faq-chevron { font-size: 0.65rem; color: var(--text3); flex-shrink: 0; transition: transform 0.2s; }
 
   .faq-item[open] .faq-chevron { transform: rotate(180deg); }
+  .faq-item[data-chiude] .faq-chevron { transform: none; }
 
   .faq-answer { padding: 1.1rem 1.25rem 1.1rem calc(1.25rem + 1rem + 1.5rem); background: var(--bg); }
 
