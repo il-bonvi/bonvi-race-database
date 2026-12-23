@@ -53,8 +53,34 @@
 @media (min-width: 769px) {
     .container {
         max-width: none;
+        padding-top: 0.3rem; /* pareggia lo spazio sotto la riga Street View / GPX */
         padding-left: max(0.5rem, min(2.5vw, calc((100% - 1400px) / 2)));
         padding-right: max(0.5rem, min(2.5vw, calc((100% - 1400px) / 2)));
+    }
+}
+
+/* Riga in alto: stesso spazio sopra e sotto */
+.top-controls-row { padding-top: 0; }
+@media (max-width: 768px) { .top-controls-row { padding-top: 0.2rem; } }
+
+/* Schermi grandi con mouse (no tablet): mappa a 2/3, statistiche impilate a fianco su due colonne.
+   La soglia guarda lo spazio disponibile, quindi vale anche con Street View aperto */
+.map-row { container-type: inline-size; }
+@media (pointer: fine) {
+    @container (min-width: 1300px) {
+        .map-row-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); column-gap: 1.75rem; }
+        .map-row-grid > .panel { grid-column: 1; grid-row: 1; }
+        .map-row-grid > .stats-row {
+            grid-column: 2; grid-row: 1; margin: 0 0 0.4rem;
+            --stat-size: clamp(1.9rem, 2.2cqw, 2.75rem);
+            grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-auto-columns: auto; grid-auto-rows: 1fr; gap: 1.25rem;
+        }
+        /* Multilap: lunghezza e tempo totali, poi giri e tempo sul giro, poi dislivello e quota */
+        .map-row-grid .m-length { order: -4; }
+        .map-row-grid #stat-totaltime-card { order: -3; }
+        .map-row-grid #stat-laps-card { order: -2; }
+        .map-row-grid #stat-laptime-card { order: -1; }
     }
 }
 
