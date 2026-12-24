@@ -28,13 +28,12 @@ GPX → race_utils.py → JSON in gare-sorgenti → deploy copia in public/gare-
 ## Pagina "RouteSplitter" (solo BRD, scheletro fatto)
 `public/routesplitter.html` + `public/viewer/routesplitter.js/css`, pulsante "RouteSplitter" in gara.html. Riusa core-state/data/map/streetview/climbs/predict + gara.js (caricamento, giri, stessa mappa); funzioni non usate sostituite da stub in routesplitter.html. Scelte salvate in `brd-routesplitter-<slug>`.
 - W/kg senza default (campo vuoto + suggerimenti in `SUGGERIMENTI_WKG`)
-- Si imposta la media totale: la velocità fuori salita è ricavata. Si apre come pagina a sé (cronologia del browser). Layout: totali, profilo in stile RS, mappa (a richiesta sulla stessa riga del profilo, pulsante `#rs-move`), tabella (zoom, tooltip, numeri dei punti anche in mappa). Nessuna esportazione (PDF, PNG, sezioni) per ora, per scelta. Salite ritoccabili (km da/a), ingranaggio parametri
+- W/kg: salite rilevate intatte sempre; settori custom solo con pendenza media ≥ `RS_MIN_GRADE` (4%), a scelta nella colonna Calcolo
+- Si imposta la media totale: la velocità fuori salita è ricavata. Si apre come pagina a sé (cronologia del browser). Layout: totali, profilo in stile RS, mappa (a richiesta sulla stessa riga del profilo, pulsante `#rs-move`), tabella (zoom, tooltip, numeri dei punti anche in mappa). Nessuna esportazione (PDF, PNG, sezioni) per ora, per scelta. Ingranaggio parametri. Punti: profilo (clic vuoto aggiunge, clic punto seleziona, trascina sposta) o campi km da/a in ogni riga. Hover e zoom del profilo si riflettono sulla mappa
 - Da fare: analisi avanzata di ogni gara per W/kg realistici per categoria; standalone (con core-predict)
 
 ## Prossimo passo: editor salite, solo admin (piano da fare, non iniziato)
 Tool per modificare le salite di una gara, salvarle e dare loro un nome (anche partendo dal rilevamento automatico). Lo usa solo Andrea. Da decidere nel piano: dove salvarle (nella repo, per gara) e come limitare l'accesso su un sito statico.
-
-Aperto (da progettare insieme all'editor): logica di modifica dei punti. Oggi una riga è salita solo se sta tutta dentro una salita rilevata: togliendo un estremo si perde il W/kg, spostandolo il W/kg può finire su tratti piani. Vincolo: niente calcolo a W/kg su tratti troppo piani (troppo impreciso).
 
 ## Sync
 `src/lib/gare.js` ↔ `generator/race_utils.py`: paesi/bandiere e prove (prova_nome/prova_sigla). Se ne modifichi uno, controlla l'altro.

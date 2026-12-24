@@ -5,9 +5,7 @@ body { font-family: Inter, sans-serif; }
 .rs-bar input, .rs-table input, .rs-table select { font: 500 .9rem Inter, sans-serif; color: #16181d; background: #fff; padding: .35rem .45rem; border: 1px solid #d1d5db; border-radius: 3px; }
 .rs-bar input[type=number], .rs-table input[type=number] { width: 5rem; }
 #rs-hints { display: flex; gap: .25rem; }
-#rs-hints button, .rs-chips button, #rs-reset { font: 500 .75rem Inter, sans-serif; color: #16181d; background: #fff; border: 1px solid #d1d5db; border-radius: 3px; padding: .2rem .5rem; cursor: pointer; }
-.rs-chips { display: flex; gap: .2rem; margin-top: .3rem; }
-.rs-chips button.on { background: #ea580c; border-color: #ea580c; color: #fff; }
+#rs-hints button, #rs-reset, #rs-del, #rs-unzoom { font: 500 .75rem Inter, sans-serif; color: #16181d; background: #fff; border: 1px solid #d1d5db; border-radius: 3px; padding: .2rem .5rem; cursor: pointer; }
 .rs-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; margin-bottom: 1.25rem; font-size: .8rem; color: #6b7280; }
 .rs-summary span { border-top: 3px solid var(--c); padding-top: .4rem; }
 .rs-summary b { display: block; font: 600 2.1rem 'Barlow Condensed', sans-serif; color: #16181d; }
@@ -33,7 +31,6 @@ body { font-family: Inter, sans-serif; }
 .rs-table td input:hover, .rs-table td select:hover, .rs-table td input:focus { border-color: #d1d5db; background: #fff; }
 .rs-table tbody tr:hover { background: #f3f4f6; }
 .rs-table tfoot th { border-top: 2px solid #16181d; }
-.rs-table [data-del] { border: 0; background: none; color: #9ca3af; cursor: pointer; }
 .rs-pin { background: #16181d; color: #fff; border-radius: 50%; font: 600 10px/18px Inter, sans-serif; text-align: center; }
 #map { height: 420px; margin-bottom: 0; }
 #rs-profile svg text { fill: #6b7280; font-size: 11px; font-family: Inter, sans-serif; }
@@ -46,7 +43,6 @@ body { font-family: Inter, sans-serif; }
 .rs-table input[type=text] { width: 8rem; }
 .rs-table input[type=number] { width: 4.2rem; }
 .rs-table select { max-width: 6rem; }
-.rs-adj button { font: 500 .7rem Inter, sans-serif; border: 1px solid #d1d5db; background: #fff; border-radius: 3px; padding: .15rem .25rem; margin-right: 2px; cursor: pointer; }
 .rs-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .rs-stack > .panel { margin: 0; min-width: 0; }
 .rs-prof { position: relative; }
@@ -59,5 +55,21 @@ body { font-family: Inter, sans-serif; }
   .rs-side .rs-map #map { position: absolute; inset: 0; height: auto; }
 }
 @media (max-width: 1099px) { #rs-move { display: none; } }
-#rs-restore { font: 500 .8rem Inter, sans-serif; background: #fff; color: #16181d; border: 1px solid #16181d; border-radius: 3px; padding: .35rem .7rem; margin-bottom: .5rem; cursor: pointer; }
-#rs-restore[hidden] { display: none; }
+#rs-reset[hidden], #rs-del[hidden] { display: none; }
+.rs-pts { font-size: .72rem; color: #6b7280; }
+.rs-info:not(:empty) { color: #c2410c; }
+.rs-table td small input[type=number] { width: 5rem; padding: .1rem .2rem; border-bottom-color: #d1d5db; }
+
+.rs-back { display: inline-flex; gap: .5rem; font: 500 .7rem 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: #6b7280; text-decoration: none; padding: .3rem 0; }
+.rs-back span { transition: transform .15s; }
+.rs-back:hover { color: #16181d; }
+.rs-back:hover span { transform: translateX(-4px); }
+/* barra: stessa altezza per campi e pulsanti */
+.rs-bar { align-items: center; }
+.rs-bar input, #rs-hints button, #rs-gear, #rs-params button { box-sizing: border-box; height: 36px; }
+#rs-hints button { min-width: 36px; font-size: .9rem; }
+/* tabella: la prima riga di ogni cella è alta quanto un campo */
+.rs-table tbody td { line-height: 28px; }
+.rs-table tbody small { line-height: 1.4; }
+.rs-table tbody td > input, .rs-table tbody td > select { box-sizing: border-box; height: 28px; padding-block: 0; vertical-align: top; margin-left: calc(-.45rem - 1px); }
+.rs-table input.inherit { color: #9ca3af; }

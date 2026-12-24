@@ -1,11 +1,12 @@
 // Pagina RouteSplitter (solo BRD): tratti automatici, velocità o W/kg, passaggi.
 const SUGGERIMENTI_WKG = [4, 5, 6, 7];   // provvisori: in futuro per categoria
+const RS_MIN_GRADE = 4;                 // % media minima per usare i W/kg nei settori custom
 const RS_KEY = 'brd-routesplitter-' + new URLSearchParams(location.search).get('gara');
 let RS = { avg: null, climbs: null, wkg: '', start: '', add: [], del: [], rows: {} };
 try { Object.assign(RS, JSON.parse(localStorage.getItem(RS_KEY))); } catch (e) {}
 const rsSave = () => { try { localStorage.setItem(RS_KEY, JSON.stringify(RS)); } catch (e) {} };
 const $ = id => document.getElementById(id);
-let rsClimbs = [], rsCuts = [];
+let rsClimbs = [], rsCuts = [], rsAuto = [];   // rsAuto: salite come rilevate
 
 // Stessi filtri di detectAndDisplayClimbs (core-climbs), senza la sua interfaccia
 function rsDetect() {
@@ -47,15 +48,17 @@ function rsRows() {
         const ci = rsClimbs.findIndex(c => a >= c.startIndex && b <= c.endIndex), climb = ci >= 0;
         const key = Math.round(pts[a].dist) + '-' + Math.round(pts[b].dist);
         const o = RS.rows[key] || {};
-        const mode = climb ? (o.mode || 'wkg') : 'vel';
+        const grade = len ? (pts[b].ele - pts[a].ele) / len * 100 : 0;
+        // Salite rilevate intatte: sempre. Settori custom: solo dalla pendenza minima in su
+        const canW = rsAuto.some(c => c.startIndex === a && c.endIndex === b) || Math.round(grade * 10) / 10 >= RS_MIN_GRADE;
+        const mode = canW ? (o.mode || (climb ? 'wkg' : 'vel')) : 'vel';
         const own = mode === 'wkg' ? o.wkg : o.v;
         const val = parseFloat(own || (mode === 'wkg' ? RS.wkg : ''));
         let time = null;
         if (val > 0 && mode === 'vel') time = len / (val / 3.6);
         if (val > 0 && mode === 'wkg') time = predictSegments({ startIndex: a, endIndex: b })
             .reduce((t, x) => t + x.length / predictSpeed(val * p.weight, x.grade, x.ele, p), 0);
-        return { a, b, len, up, down, ci, climb, key, mode, own, time, km0: pts[a].dist / 1000, km1: pts[b].dist / 1000,
-            grade: len ? (pts[b].ele - pts[a].ele) / len * 100 : 0,
+        return { a, b, len, up, down, ci, climb, canW, grade, key, mode, own, time, km0: pts[a].dist / 1000, km1: pts[b].dist / 1000,
             nome: o.nome || (climb ? 'Salita ' + ++n : 'Tratto ' + ++s) };
     });
 }
@@ -83,40 +86,42 @@ function rsRender() {
     if (!routeData) return;
     const pts = routeData.points, rows = rsRows(), flat = rsFlat(rows), laps = window._displayLaps || 1;
     let total = 0, ok = true, lap = 0, html = '', dist = 0, cg = 0, cl = 0;
-    rows.forEach(r => {
+    rows.forEach((r, k) => {
         const l = Math.floor((r.km0 + r.km1) * 500 / rsLapLength()) + 1;
-        if (laps > 1 && l !== lap) html += `<tr class="lap"><th colspan="${RS.start ? 10 : 9}">Giro ${lap = l}</th></tr>`;
+        if (laps > 1 && l !== lap) html += `<tr class="lap"><th colspan="${RS.start ? 9 : 8}">Giro ${lap = l}</th></tr>`;
+        const pass = ok ? rsClock(total) : '';   // ora di inizio tratto
         if (r.time === null) ok = false; else total += r.time;
-        const calc = r.climb ? `<select data-f="mode"><option value="wkg">W/kg</option><option value="vel"${r.mode === 'vel' ? ' selected' : ''}>Velocità</option></select>` : 'Velocità';
+        const calc = r.canW ? `<select data-f="mode"><option value="wkg">W/kg</option><option value="vel"${r.mode === 'vel' ? ' selected' : ''}>Velocità</option></select>` : 'Velocità';
         dist += r.len; cg += r.up; cl += r.down;
         const two = (x, y) => `<td>${x}<small>${y}</small></td>`;
         const power = r.mode === 'wkg'
-            ? `<input type="number" step="0.1" min="0" data-f="wkg" value="${r.own || ''}" placeholder="${RS.wkg || 'W/kg'}">${+(r.own || RS.wkg) ? `<small>${Math.round((r.own || RS.wkg) * predictParams().weight)} W</small>` : ''}<div class="rs-chips">${SUGGERIMENTI_WKG.map(w => `<button type="button" data-wkg="${w}"${+(r.own || RS.wkg) === w ? ' class="on"' : ''}>${w}</button>`).join('')}</div>`
+            ? `<input type="number" step="0.5" data-f="wkg" value="${r.own || RS.wkg}" placeholder="W/kg"${r.own ? '' : ' class="inherit"'}>${+(r.own || RS.wkg) ? `<small>${Math.round((r.own || RS.wkg) * predictParams().weight)} W</small>` : ''}`
             : '—';
         const kmh = r.time ? (r.len / r.time * 3.6).toFixed(1) : '';
         const speed = r.mode === 'vel' ? `<input type="number" step="0.1" min="0" data-f="v" value="${r.own || ''}" placeholder="${flat.speed ? flat.speed.toFixed(1) : 'auto'}">` : (kmh ? kmh + ' km/h' : '—');
-        const range = r.climb
-            ? `<input type="number" step="0.1" data-f="da" value="${r.km0.toFixed(2)}" aria-label="Inizio salita, km">–<input type="number" step="0.1" data-f="a" value="${r.km1.toFixed(2)}" aria-label="Fine salita, km">`
-            : `km ${r.km0.toFixed(1)}–${r.km1.toFixed(1)}`;
-        const last = r.b === pts.length - 1;
-        const limit = rsClimbs.some(c => c.startIndex === r.b || c.endIndex === r.b);
+        const km = (f, v, fixed, label) => fixed ? v.toFixed(2)
+            : `<input type="number" step="0.1" min="0" data-f="${f}" value="${v.toFixed(2)}" aria-label="${label}, km">`;
+        const range = `km ${km('da', r.km0, !r.a, 'Inizio')} – ${km('a', r.km1, r.b === pts.length - 1, 'Fine')}`;
         html += `<tr data-key="${r.key}" class="${r.climb ? 'climb' : ''}">
-<td><input type="text" data-f="nome" value="${r.nome.replace(/[&"<]/g, c => '&#' + c.charCodeAt(0) + ';')}"><small>${range}</small></td>`
+<td><input type="text" data-f="nome" value="${r.nome.replace(/[&"<]/g, c => '&#' + c.charCodeAt(0) + ';')}"> <span class="rs-pts">${k + 1} → ${k + 2}</span><small>${range}</small></td>`
             + two((r.len / 1000).toFixed(1) + ' km', (dist / 1000).toFixed(1) + ' km')
             + two(`+${Math.round(r.up)} −${Math.round(r.down)}`, `+${Math.round(cg)} −${Math.round(cl)}`)
-            + two(`<b style="color:${getGradientColor(r.grade)}">${r.grade.toFixed(1)}%</b>`, r.climb && r.time ? Math.round((pts[r.b].ele - pts[r.a].ele) / r.time * 3600) + ' m/h' : '')
+            + two(`<b style="color:${getGradientColor(r.grade)}">${r.grade.toFixed(1)}%</b>`, r.canW && r.time ? Math.round((pts[r.b].ele - pts[r.a].ele) / r.time * 3600) + ' m/h' : '')
             + `<td>${calc}</td><td>${power}</td>`
             + two(speed, ok && total ? (dist / total * 3.6).toFixed(1) : '')
             + two(r.time === null ? '—' : predictFormatTime(r.time), ok ? predictFormatTime(total) : '—')
-            + `${RS.start ? `<td class="tm">${ok ? rsClock(total) : ''}</td>` : ''}<td class="rs-adj">${last ? '' : [-100, -10, 10, 100].map(d => `<button type="button" data-nudge="${d}">${d > 0 ? '+' + d : '−' + -d}</button>`).join('') + (limit ? '' : '<button type="button" data-del title="Togli il punto">✕</button>')}</td></tr>`;
+            + `${RS.start ? `<td class="tm">${pass}</td>` : ''}</tr>`;
         r.end = ok ? total : null;
     });
+    const active = document.activeElement, field = active && active.closest('#rs-rows') && active.dataset.f;
+    const rowN = field && active.closest('tr').sectionRowIndex;
     $('rs-rows').innerHTML = html;
+    if (field) $('rs-rows').rows[rowN]?.querySelector(`[data-f="${field}"]`)?.focus({ preventScroll: true });
     const km = routeData.points[routeData.points.length - 1].dist / 1000;
     // Con tratti automatici il totale è quello della media scelta, anche senza W/kg
     const tot = flat.len ? flat.target : ok ? total : null;
     let msg = '';
-    if (flat.len && flat.missing) msg = 'Inserisci i W/kg di tutte le salite per avere la velocità fuori salita.';
+    if (flat.len && flat.missing) msg = 'Inserisci i W/kg di tutti i tratti calcolati a W/kg per avere la velocità degli altri.';
     else if (flat.len && !flat.speed) msg = 'Media non raggiungibile: salite e tratti fissati superano già il tempo totale.';
     else if (flat.speed > 60 || flat.speed < 15) msg = 'La velocità fuori salita è poco realistica: controlla media e W/kg.';
     const up = rows.reduce((t, r) => t + r.up, 0), down = rows.reduce((t, r) => t + r.down, 0);
@@ -126,13 +131,16 @@ function rsRender() {
         + card('Media totale', tot ? (km / tot * 3600).toFixed(1) + ' km/h' : '—', '#7c3aed')
         + card('Fuori salita', flat.speed ? flat.speed.toFixed(1) + ' km/h' : '—', '#16181d')
         + (RS.start && tot ? card('Arrivo', rsClock(tot), '#16181d') : '') + (msg ? `<p>${msg}</p>` : '');
-    $('rs-foot').innerHTML = `<tr><th>Totale</th><th>${km.toFixed(1)} km</th><th>+${Math.round(up)} −${Math.round(down)}</th><th colspan="4"></th><th>${ok ? predictFormatTime(total) : '—'}</th><th colspan="${RS.start ? 2 : 1}"></th></tr>`;
+    $('rs-foot').innerHTML = `<tr><th>Totale</th><th>${km.toFixed(1)} km</th><th>+${Math.round(up)} −${Math.round(down)}</th><th colspan="3"></th><th>${tot ? (km / tot * 3600).toFixed(1) + ' km/h' : '—'}</th><th>${ok ? predictFormatTime(total) : '—'}</th>${RS.start ? `<th class="tm">${ok ? rsClock(total) : ''}</th>` : ''}</tr>`;
     $('rs-th-pass').hidden = !RS.start;
-    $('rs-restore').hidden = !(RS.add.length || RS.del.length || RS.climbs);
+    $('rs-reset').hidden = !(RS.add.length || RS.del.length || RS.climbs);
+    $('rs-info').textContent = '';
     rsProfile(rows);
 }
 
-let rsZoom = null, rsMarkers = null, rsClickTimer = null;
+let rsZoom = null, rsZoomShown = null, rsMarkers = null, rsClickTimer = null, rsSel = null;
+// Punto sulla mappa che segue il cursore dell'altimetria
+const rsHover = L.circleMarker([0, 0], { radius: 7, color: '#fff', weight: 2, fillColor: '#fc5200', fillOpacity: 1, interactive: false });
 // Stile dell'altimetria di RouteSplitter: area colorata per pendenza, punti numerati, etichette dei tratti
 function rsProfile(rows) {
     const box = $('rs-profile'), pts = routeData.points, end = pts[pts.length - 1].dist;
@@ -168,7 +176,7 @@ function rsProfile(rows) {
         const fixed = n === 0 || n === rsCuts.length - 1, color = fixed ? '#3b82f6' : '#fc5200', px = x(pts[i].dist);
         c.append('line').attr('x1', px).attr('x2', px).attr('y1', 0).attr('y2', H).attr('stroke', color).attr('stroke-dasharray', '4,3');
         const m = g.append('g').attr('transform', `translate(${px},0)`).attr('display', px < 0 || px > W ? 'none' : null);
-        m.append('circle').attr('cy', 0).attr('r', 9).attr('fill', color).attr('stroke', '#fff').attr('stroke-width', 2);
+        m.append('circle').attr('cy', 0).attr('r', i === rsSel ? 12 : 9).attr('fill', color).attr('stroke', i === rsSel ? '#16181d' : '#fff').attr('stroke-width', i === rsSel ? 3 : 2);
         m.append('text').attr('y', 4).attr('text-anchor', 'middle').attr('font-size', 10).attr('font-weight', 700).style('fill', '#fff').text(n + 1);
     });
     rows.forEach(r => {
@@ -186,16 +194,22 @@ function rsProfile(rows) {
     const hit = g.append('rect').attr('width', W).attr('height', H).attr('fill', 'transparent').style('cursor', 'crosshair');
     const at = ev => Math.max(d[0], Math.min(d[1], x.invert(d3.pointer(ev, g.node())[0])));
     const tip = $('rs-tip');
-    let from = null;
-    const off = () => { from = null; cross.attr('opacity', 0); dot.attr('opacity', 0); sel.attr('width', 0); tip.hidden = true; };
-    svg.on('pointerdown', ev => { from = at(ev); })
+    let from = null, grab = null;   // grab: punto preso dal cursore
+    const near = m => rsCuts.slice(1, -1).find(i => Math.abs(x(pts[i].dist) - x(m)) < 9);
+    const off = () => { from = null; grab = null; rsHover.remove(); cross.attr('opacity', 0); dot.attr('opacity', 0); sel.attr('width', 0); tip.hidden = true; };
+    svg.on('pointerdown', ev => { from = at(ev); grab = near(from) ?? null; })
         .on('pointerleave', off)
         .on('pointermove', ev => {
             const m = at(ev), i = rsIndex(m), j = rsIndex(m + 100);
             cross.attr('x1', x(m)).attr('x2', x(m)).attr('opacity', 1);
             dot.attr('cx', x(m)).attr('cy', y(pts[i].ele)).attr('opacity', 1);
+            rsHover.setLatLng([pts[i].lat, pts[i].lon]).addTo(map);
+            hit.style('cursor', near(m) === undefined ? 'crosshair' : 'ew-resize');
+            const dragged = from !== null && Math.abs(x(m) - x(from)) > 6;
             let text;
-            if (from !== null && Math.abs(x(m) - x(from)) > 6) {
+            if (dragged && grab !== null) {
+                text = `Sposta il punto ${rsCuts.indexOf(grab) + 1}\nkm ${(m / 1000).toFixed(2)}`;
+            } else if (dragged) {
                 const a = rsIndex(Math.min(m, from)), b = rsIndex(Math.max(m, from)), len = pts[b].dist - pts[a].dist;
                 sel.attr('x', x(pts[a].dist)).attr('width', x(pts[b].dist) - x(pts[a].dist));
                 text = `Selezione ${(len / 1000).toFixed(2)} km\nPendenza ${(len ? (pts[b].ele - pts[a].ele) / len * 100 : 0).toFixed(1)}%`;
@@ -212,42 +226,69 @@ function rsProfile(rows) {
         })
         .on('pointerup', ev => {
             if (from === null) return;
-            const m = at(ev), a = from;
+            const m = at(ev), a = from, point = grab, dragged = Math.abs(x(m) - x(a)) > 6;
             off();
-            if (Math.abs(x(m) - x(a)) > 6) { rsZoom = [Math.min(a, m), Math.max(a, m)]; return rsRender(); }
-            const near = rsCuts.slice(1, -1).find(i => Math.abs(x(pts[i].dist) - x(m)) < 9);
-            // attesa breve: se arriva un doppio clic i punti non si toccano
+            if (dragged && point !== null) { rsSel = point; return rsMovePoint(point, m); }
+            if (dragged) { rsZoom = [Math.min(a, m), Math.max(a, m)]; return rsRender(); }
+            if (point !== null) { rsSel = rsSel === point ? null : point; return rsRender(); }
+            // con un punto selezionato, il clic nel vuoto lo deseleziona soltanto
+            if (rsSel !== null) { rsSel = null; return rsRender(); }
+            // attesa breve: se arriva un doppio clic non si aggiunge nulla
             if (rsClickTimer) return;
             rsClickTimer = setTimeout(() => {
                 rsClickTimer = null;
-                if (near === undefined) rsAddPoint(m); else rsDelPoint(pts[near].dist);
+                rsAddPoint(m);
                 rsBuildCuts(); rsSave(); rsRender();
             }, 280);
         });
     box.ondblclick = () => { clearTimeout(rsClickTimer); rsClickTimer = null; rsZoom = null; rsRender(); };
     $('rs-unzoom').hidden = !rsZoom;
+    const selN = rsCuts.indexOf(rsSel);
+    if (selN < 1) rsSel = null;
+    $('rs-del').hidden = rsSel === null;
+    $('rs-del').textContent = `Elimina il punto ${selN + 1}`;
+    // La mappa segue lo zoom dell'altimetria, solo quando cambia
+    if (rsZoom !== rsZoomShown) {
+        rsZoomShown = rsZoom;
+        const part = pts.slice(rsIndex(d[0]), rsIndex(d[1]) + 1);
+        map.fitBounds(part.map(q => [q.lat, q.lon]), { padding: [30, 30] });
+    }
     if (rsMarkers) rsMarkers.remove();
     rsMarkers = L.layerGroup(rsCuts.slice(1, -1).map((i, n) => L.marker([pts[i].lat, pts[i].lon], {
         icon: L.divIcon({ className: 'rs-pin', html: String(n + 2), iconSize: [18, 18] }), interactive: false
     }))).addTo(map);
+    if (rsZoom) [['Inizio', d[0], '#3b82f6'], ['Fine', d[1], '#8b5cf6']].forEach(([label, m, color]) => {
+        const q = pts[rsIndex(m)];
+        L.marker([q.lat, q.lon], { zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [12, 12], iconAnchor: [6, 6],
+            html: `<div style="width:12px;height:12px;background:${color};border:2px solid #fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,0.5)"></div>` }) })
+            .bindTooltip(`${label} selezione: ${(m / 1000).toFixed(2)} km`).addTo(rsMarkers);
+    });
 }
 
-// Sposta il punto di fine di una riga di `delta` metri
-function rsNudge(key, delta) {
-    const pts = routeData.points, rows = rsRows(), k = rows.findIndex(r => r.key === key), r = rows[k];
-    const i = rsIndex(pts[r.b].dist + delta);
-    const lo = r.a, hi = rows[k + 1].b;
-    const n = i === r.b ? r.b + Math.sign(delta) : i;
-    if (n <= lo || n >= hi) return;
-    if (rsClimbs.some(c => c.startIndex === r.b || c.endIndex === r.b)) {
-        rsClimbs.forEach(c => { if (c.startIndex === r.b) c.startIndex = n; if (c.endIndex === r.b) c.endIndex = n; });
+// Sposta il punto di indice `i` alla distanza `m`, senza superare i punti vicini
+function rsMovePoint(i, m) {
+    const pts = routeData.points, rows = rsRows(), k = rows.findIndex(r => r.b === i);
+    const prev = rows[k], next = rows[k + 1], n = rsIndex(m);
+    if (!next || !(m >= 0) || n <= prev.a || n >= next.b) {
+        rsRender();
+        $('rs-info').textContent = 'Un punto non può superare quelli vicini: elimina prima il punto di mezzo.';
+        return;
+    }
+    if (n === i) return rsRender();
+    RS.del = RS.del.filter(v => rsIndex(v) !== n);
+    if (rsClimbs.some(c => c.startIndex === i || c.endIndex === i)) {
+        rsClimbs.forEach(c => { if (c.startIndex === i) c.startIndex = n; if (c.endIndex === i) c.endIndex = n; });
         RS.climbs = rsClimbs.map(c => [pts[c.startIndex].dist, pts[c.endIndex].dist]);
     } else {
-        rsDelPoint(pts[r.b].dist);
+        rsDelPoint(pts[i].dist);
         rsAddPoint(pts[n].dist);
     }
     rsBuildCuts();
-    rsRows().forEach((o, j) => { if (rows[j] && RS.rows[rows[j].key]) RS.rows[o.key] = RS.rows[rows[j].key]; });
+    if (rsSel === i) rsSel = n;
+    // i due tratti ai lati cambiano chiave: si portano dietro nome e valori
+    const moved = rsRows();
+    [[prev, moved.find(o => o.a === prev.a)], [next, moved.find(o => o.b === next.b)]]
+        .forEach(([old, now]) => { if (now && RS.rows[old.key]) RS.rows[now.key] = RS.rows[old.key]; });
     rsSave(); rsRender();
 }
 
@@ -262,7 +303,8 @@ function rsDelPoint(m) {
 
 // Chiamata da initMap (core-map) quando percorso e mappa sono pronti
 detectAndDisplayClimbs = function () {
-    rsClimbs = RS.climbs ? RS.climbs.map(([m0, m1]) => ({ startIndex: rsIndex(m0), endIndex: rsIndex(m1) })) : rsDetect();
+    rsAuto = rsDetect();
+    rsClimbs = RS.climbs ? RS.climbs.map(([m0, m1]) => ({ startIndex: rsIndex(m0), endIndex: rsIndex(m1) })) : rsAuto.map(c => ({ ...c }));
     if (RS.avg) $('vel-input').value = RS.avg;
     rsBuildCuts();
     rsRender();
@@ -279,43 +321,26 @@ SUGGERIMENTI_WKG.forEach(w => {
     b.onclick = () => { $('rs-wkg').value = RS.wkg = String(w); rsSave(); rsRender(); };
     $('rs-hints').appendChild(b);
 });
-$('rs-reset').onclick = () => { RS.add = []; RS.del = []; RS.climbs = null; rsClimbs = rsDetect(); rsBuildCuts(); rsSave(); rsRender(); };
-$('rs-rows').onclick = e => {
-    if (e.target.dataset.nudge) return rsNudge(e.target.closest('tr').dataset.key, +e.target.dataset.nudge);
-    if ('del' in e.target.dataset) {
-        const r = rsRows().find(r => r.key === e.target.closest('tr').dataset.key);
-        rsDelPoint(routeData.points[r.b].dist);
-        rsBuildCuts(); rsSave(); return rsRender();
-    }
-    const w = e.target.dataset.wkg;
-    if (!w) return;
-    const key = e.target.closest('tr').dataset.key;
-    (RS.rows[key] = RS.rows[key] || {}).wkg = w;
-    rsSave(); rsRender();
+$('rs-reset').onclick = () => { rsSel = null; RS.add = []; RS.del = []; RS.climbs = null; rsClimbs = rsAuto.map(c => ({ ...c })); rsBuildCuts(); rsSave(); rsRender(); };
+$('rs-del').onclick = () => {
+    if (rsSel === null) return;
+    rsDelPoint(routeData.points[rsSel].dist);
+    rsSel = null;
+    rsBuildCuts(); rsSave(); rsRender();
 };
+window.addEventListener('keydown', e => {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) $('rs-del').onclick();
+});
 $('rs-rows').onchange = e => {
     const key = e.target.closest('tr').dataset.key, f = e.target.dataset.f;
-    if (f === 'da' || f === 'a') return rsMoveClimb(key, f, parseFloat(e.target.value) * 1000);
+    if (f === 'da' || f === 'a') {
+        const row = rsRows().find(r => r.key === key);
+        return rsMovePoint(f === 'da' ? row.a : row.b, parseFloat(e.target.value) * 1000);
+    }
     (RS.rows[key] = RS.rows[key] || {})[f] = e.target.value;
     rsSave(); rsRender();
 };
 window.addEventListener('resize', () => rsRender());
-
-// Sposta inizio o fine della salita che contiene la riga
-function rsMoveClimb(key, f, m) {
-    const pts = routeData.points;
-    const row = rsRows().find(r => r.key === key), c = rsClimbs[row.ci];
-    const i = rsIndex(m), start = f === 'da' ? i : c.startIndex, end = f === 'a' ? i : c.endIndex;
-    const overlap = rsClimbs.some(o => o !== c && start < o.endIndex && end > o.startIndex);
-    if (!(m >= 0) || start >= end || overlap) return rsRender();
-    c.startIndex = start; c.endIndex = end;
-    RS.climbs = rsClimbs.map(x => [pts[x.startIndex].dist, pts[x.endIndex].dist]);
-    rsBuildCuts();
-    // la riga cambia chiave: si porta dietro nome e valori
-    const moved = rsRows().find(r => f === 'da' ? r.b === row.b : r.a === row.a);
-    if (moved && RS.rows[key]) RS.rows[moved.key] = RS.rows[key];
-    rsSave(); rsRender();
-}
 
 // Ingranaggio: parametri del calcolo in salita (gli stessi del dettaglio salita)
 const RS_FIELDS = [['weight', 'Peso', 'kg', 40, 110, 1], ...PREDICT_FIELDS];
@@ -353,6 +378,7 @@ function rsSetSide(side, animate) {
     $('rs-move').setAttribute('aria-label', label);
     $('rs-move').setAttribute('aria-pressed', side);
     if (map) map.invalidateSize();
+    rsZoomShown = undefined;   // la mappa cambia forma: va ricentrata
     rsRender();
     if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     panels.forEach((el, i) => {
@@ -367,4 +393,3 @@ $('rs-move').onclick = () => {
     try { localStorage.setItem(RS_SIDE_KEY, side ? '1' : '0'); } catch (e) {}
     rsSetSide(side, true);
 };
-$('rs-restore').onclick = () => $('rs-reset').onclick();
