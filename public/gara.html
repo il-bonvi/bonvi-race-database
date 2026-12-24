@@ -55,11 +55,11 @@
                     <span class="laps-visualizer-note" id="laps-view-note"></span>
                 </div>
                 <div class="speed-control">
-                    <label for="vel-input" class="speed-label">Velocità media</label>
+                    <label for="vel-input" class="speed-label"><span class="m-long">Velocità</span><span class="m-short">Vel.</span> media</label>
                     <input type="number" id="vel-input" class="speed-input" min="5" max="100" step="0.5" value="38">
                     <span class="speed-unit">km/h</span>
                 </div>
-                <button type="button" class="download-gpx-btn" onclick="downloadCurrentRouteAsGpx()">Scarica GPX ↓</button>
+                <button type="button" class="download-gpx-btn" onclick="downloadCurrentRouteAsGpx()" aria-label="Scarica GPX"><span class="m-long">Scarica </span>GPX ↓</button>
                 <button type="button" class="download-gpx-btn" onclick="window.top.location.assign(new window.URL('routesplitter.html' + location.search, location.href).href)">RouteSplitter <span aria-hidden="true">→</span></button>
             </div>
             <!-- Statistiche + mappa: affiancate sugli schermi grandi (vedi gara.css) -->

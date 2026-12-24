@@ -95,3 +95,16 @@
 
 body.brd-disegno-attesa #map .leaflet-overlay-pane,
 body.brd-disegno-attesa #elevation-chart g[clip-path] { visibility: hidden; }
+
+/* Mobile: comandi su una riga sola, con etichette corte */
+.m-short { display: none; }
+@media (max-width: 768px) {
+    .m-long { display: none; }
+    .m-short { display: inline; }
+    .top-controls-row .speed-control + .download-gpx-btn { margin-left: auto; }
+    .top-controls-row .speed-control { gap: 0.3rem; }
+    .top-controls-row .speed-input { width: 3.2rem; min-width: 0; }
+    .top-controls-row { column-gap: 0.45rem; }
+    .top-controls-row .download-gpx-btn { padding-inline: 0.45rem; }
+    .top-controls-row .speed-label, .top-controls-row .speed-unit, .top-controls-row .download-gpx-btn { letter-spacing: 0.03em; }
+}

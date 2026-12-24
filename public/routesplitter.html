@@ -40,10 +40,10 @@ window.asset = function (f) { return 'viewer/' + f + (v ? '?v=' + encodeURICompo
       </div>
       <div class="panel rs-map"><div id="map"></div></div>
     </div>
-    <div class="panel rs-scroll"><table class="rs-table">
+    <div class="rs-tablewrap" id="rs-tablewrap"><div class="panel rs-scroll" id="rs-scroll"><table class="rs-table">
       <thead><tr><th>Tratto</th><th>Distanza<small>cumulata</small></th><th>Dislivello<small>cumulato</small></th><th>Pendenza<small>VAM</small></th><th>Calcolo</th><th>Potenza<small>W/kg · watt</small></th><th>Velocità<small>media cum.</small></th><th>Tempo<small>cumulato</small></th><th id="rs-th-pass" hidden>Passaggio</th></tr></thead>
       <tbody id="rs-rows"></tbody><tfoot id="rs-foot"></tfoot>
-    </table></div>
+    </table></div><div class="rs-more" aria-hidden="true"></div></div>
   </div>
 </div>
 </div>

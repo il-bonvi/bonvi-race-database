@@ -136,6 +136,14 @@ function rsRender() {
     $('rs-reset').hidden = !(RS.add.length || RS.del.length || RS.climbs);
     $('rs-info').textContent = '';
     rsProfile(rows);
+    rsScrollHint();
+}
+
+// Sfumatura finché ci sono colonne a destra; ombra sulla prima colonna quando si scorre
+function rsScrollHint() {
+    const s = $('rs-scroll'), w = $('rs-tablewrap').classList;
+    w.toggle('more', s.scrollWidth - s.clientWidth - s.scrollLeft > 2);
+    w.toggle('scrolled', s.scrollLeft > 2);
 }
 
 let rsZoom = null, rsZoomShown = null, rsMarkers = null, rsClickTimer = null, rsSel = null;
@@ -341,6 +349,7 @@ $('rs-rows').onchange = e => {
     rsSave(); rsRender();
 };
 window.addEventListener('resize', () => rsRender());
+$('rs-scroll').addEventListener('scroll', rsScrollHint, { passive: true });
 
 // Ingranaggio: parametri del calcolo in salita (gli stessi del dettaglio salita)
 const RS_FIELDS = [['weight', 'Peso', 'kg', 40, 110, 1], ...PREDICT_FIELDS];
