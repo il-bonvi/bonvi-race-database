@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RouteSplitter</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<script>
+var v = new URLSearchParams(location.search).get('v') || '';
+window.asset = function (f) { return 'viewer/' + f + (v ? '?v=' + encodeURIComponent(v) : ''); };
+['core.css', 'gara.css', 'routesplitter.css'].forEach(function (f) { document.write('<link rel="stylesheet" href="' + asset(f) + '">'); });
+</script>
+</head>
+<body>
+<div id="app-layout">
+<div id="main-content">
+<div class="container">
+  <div id="load-error" class="load-error" style="display:none"></div>
+  <div id="data-content">
+    <p><a href="#" onclick="if(history.length>1)history.back();else location.href='gara.html'+location.search;return false">← Torna al percorso</a></p>
+    <div id="rs-summary" class="rs-summary"></div>
+    <div class="rs-bar">
+      <label>Partenza <input type="time" id="rs-start"></label>
+      <label>Media totale <input type="number" id="vel-input" min="5" max="100" step="0.5" value="38"> km/h</label>
+      <label>W/kg, tutte le salite <input type="number" id="rs-wkg" min="1" max="8" step="0.1" placeholder="vuoto"></label>
+      <span id="rs-hints"></span>
+      <button type="button" id="rs-gear" aria-expanded="false">⚙ Parametri</button>
+    </div>
+    <div id="rs-params" class="rs-bar" hidden></div>
+    <div class="rs-stack" id="rs-stack">
+      
+      <div class="panel rs-prof"><button type="button" id="rs-move" title="Sposta sulla stessa riga" aria-label="Sposta sulla stessa riga" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg></button><div id="rs-info" class="rs-info"></div><div id="rs-profile"></div><div id="rs-tip" hidden></div><div id="elevation-chart" hidden></div>
+        <p class="rs-note">Clic: aggiungi o togli un punto · trascina: zoom
+          <button type="button" id="rs-unzoom" hidden>Tutto il percorso</button>
+          <button type="button" id="rs-reset">Ripristina</button></p>
+      </div>
+      <div class="panel rs-map"><div id="map"></div></div>
+    </div>
+    <button type="button" id="rs-restore" hidden>↺ Ripristina tratti</button>
+    <div class="panel rs-scroll"><table class="rs-table">
+      <thead><tr><th>Tratto</th><th>Distanza<small>cumulata</small></th><th>Dislivello<small>cumulato</small></th><th>Pendenza<small>VAM</small></th><th>Calcolo</th><th>Potenza<small>W/kg · watt</small></th><th>Velocità<small>media cum.</small></th><th>Tempo<small>cumulato</small></th><th id="rs-th-pass" hidden>Passaggio</th><th>Regola punto (m)</th></tr></thead>
+      <tbody id="rs-rows"></tbody><tfoot id="rs-foot"></tfoot>
+    </table></div>
+  </div>
+</div>
+</div>
+<div id="sv-panel">
+        <div id="sv-panel-header">
+            <h3>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="#fc5200"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+                Esplora Punto
+            </h3>
+            <button id="sv-close">×</button>
+        </div>
+
+        <div id="sv-minimap"></div>
+
+        <div id="sv-info">
+            <div id="sv-coords">--</div>
+            <div id="sv-stats">
+                <div class="sv-stat">
+                    <div class="sv-stat-label">Km percorso</div>
+                    <div class="sv-stat-value" id="sv-km">--</div>
+                </div>
+                <div class="sv-stat">
+                    <div class="sv-stat-label">Quota</div>
+                    <div class="sv-stat-value" id="sv-ele">--</div>
+                </div>
+                <div class="sv-stat">
+                    <div class="sv-stat-label">Pendenza</div>
+                    <div class="sv-stat-value" id="sv-grade">--</div>
+                </div>
+            </div>
+            <a id="sv-open-btn" href="#" target="_blank" rel="noopener">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+                Apri in Google Street View
+            </a>
+        </div>
+
+        <div id="sv-hint">
+            💡 <strong>Trascina il marker</strong> sulla mini-mappa per esplorare altri punti del percorso<br><span style="font-size:0.7rem;opacity:0.8">Su mobile: tocca e trascina il marker</span>
+        </div>
+
+        <div id="sv-gradient-bar">
+            <div class="sv-gradient-title">Profilo altimetrico zona</div>
+            <svg id="sv-gradient-chart"></svg>
+        </div>
+    </div>
+</div>
+<script>
+// Parti del viewer non usate qui: gara.js e core-map si aspettano che esistano.
+function updateStats() {}
+function buildElevationChart() {}
+['core-state','core-data','core-map','core-streetview','core-climbs','core-predict','gara','routesplitter'].forEach(function (f) {
+  document.write('<script src="' + asset(f + '.js') + '"><\/script>');
+});
+</script>
+</body>
+</html>
