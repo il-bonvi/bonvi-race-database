@@ -1,0 +1,147 @@
+---
+import Base from '../layouts/Base.astro';
+import Sidebar from '../components/Sidebar.astro';
+import { readFileSync } from 'node:fs';
+import media from '../guida-routesplitter/1-media.html?raw';
+import tabella from '../guida-routesplitter/2-tabella.html?raw';
+import punti from '../guida-routesplitter/3-punti.html?raw';
+import parametri from '../guida-routesplitter/4-parametri.html?raw';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+// Le figure sono l'HTML vero di RouteSplitter, chiuso in uno shadow DOM con i suoi fogli di stile
+const css = ['core', 'routesplitter'].map(f => readFileSync(`public/viewer/${f}.css`, 'utf8')).join('\n').replace(/^(\s*)body\b/gm, '$1:host');
+const reset = ':host{display:block!important;min-height:0!important;height:auto!important;margin:0!important;padding:12px!important;overflow-x:auto} input,select,button,a,svg{pointer-events:none} #rs-move{display:none} @media(min-width:769px){table{zoom:.92}} .rs-bar,.panel,.rs-summary{margin-bottom:0}';
+const shot = (html: string) => `<template shadowrootmode="open"><style>${css}\n${reset}</style>${html}</template>`;
+---
+
+<Base title="Come usare RouteSplitter — Race Database by Bonvi" description="Guida a RouteSplitter: media totale, W/kg in salita, tratti, punti sul profilo, tabella e parametri.">
+<link slot="head" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Barlow+Condensed:wght@500;600&display=swap" />
+<div class="page-layout">
+  <Sidebar current="faq" />
+  <main class="main">
+    <div class="mobile-topbar"><button class="mobile-menu-btn" id="menu-btn" aria-label="Apri menu">☰</button></div>
+    <div class="page-content">
+      <header class="page-header">
+        <a href={`${base}/faq`} class="back-link">← FAQ</a>
+        <div class="page-tag">Guida</div>
+        <h1 class="page-title">RouteSplitter</h1>
+      </header>
+
+      <article class="tut">
+<p>RouteSplitter è lo strumento del sito per preparare una gara. Il percorso viene diviso in tratti (le salite e quello che sta in mezzo) e per ognuno si ottengono velocità, tempo e ora di passaggio.</p>
+<p>Si apre dalla mappa di una gara. L’esempio qui sotto è la Tappa 2 del Tour du Gévaudan Occitanie femmes, Mende › Mende (La Croix Neuve): 81 km, quattro volte la stessa salita e poi l’arrivo in cima. <a href={`${base}/routesplitter.html?gara=tour-du-gevaudan-occitanie-femmes-S2-2026-DJ`}>Apri l’esempio →</a></p>
+<p><em>Media, W/kg e velocità dell’esempio sono dati inventati: servono solo a mostrare come funziona.</em></p>
+
+<section>
+<h2><span>1</span>Partenza e media</h2>
+<div class="shot" role="img" aria-label="Totali, ora di partenza, media totale e W/kg" set:html={shot(media)} />
+<p>Si scrive l’ora di partenza e la media che ci si aspetta su tutta la gara. Nell’esempio: 13:30 e 34 km/h.</p>
+<p>In alto compaiono il tempo totale (2:22’58”) e l’arrivo (15:52). “Fuori salita” è la velocità che serve sul resto del percorso per stare in quella media: qui 38,6 km/h. Non va inserita, viene calcolata.</p>
+</section>
+
+<section>
+<h2><span>2</span>W/kg sulle salite</h2>
+<div class="shot" role="img" aria-label="Tabella dei tratti con W/kg, velocità, tempo e passaggio" set:html={shot(tabella)} />
+<p>Il campo “W/kg, tutte le salite” vale per ogni salita: nell’esempio 5, che in tabella appare in grigio. Per dare un valore diverso a una salita si scrive direttamente nella sua riga: qui la seconda è a 5,1, la terza a 5,3 e la quarta a 4,7.</p>
+<p>Di ogni tratto si leggono distanza, dislivello, pendenza, velocità, tempo e passaggio. Il numero piccolo sotto è il totale dalla partenza. La salita finale, per esempio, comincia alle 15:36 e dura 11’33”.</p>
+<p>Nei tratti indicati con “Velocità” la stima dai watt alla velocità è volutamente omessa, per mantenere lo strumento facile e comprensibile a tutti. Si inserisce direttamente la velocità prevista: qui va da 36,5 a 44 km/h. Il Tratto 6 è lasciato vuoto e viene calcolato per rispettare la media di 34.</p>
+</section>
+
+<section>
+<h2><span>3</span>Sistemare i tratti</h2>
+<div class="shot" role="img" aria-label="Profilo con un punto aggiunto e selezionato" set:html={shot(punti)} />
+<p>I punti numerati sono i confini dei tratti. La figura mostra la seconda metà della gara, ingrandita. Con un clic sul profilo si aggiunge un punto: qui il numero 10, che divide in Tratto 5 e Tratto 6 il pezzo fra le ultime due salite, con velocità diverse.</p>
+<p>I punti si spostano trascinandoli. Per toglierne uno si seleziona e si preme “Elimina il punto”; “Ripristina” torna alla divisione iniziale.</p>
+<p>Trascinando lontano dai punti si ingrandisce quella zona, e con un doppio clic si torna indietro. Sui tratti creati a mano i W/kg sono disponibili dal 4&nbsp;% di pendenza media.</p>
+</section>
+
+<section>
+<h2><span>4</span>Parametri</h2>
+<div class="shot" role="img" aria-label="Parametri di calcolo e di rilevamento salite" set:html={shot(parametri)} />
+<p>Le impostazioni avanzate, nel pulsante “Parametri” con l’ingranaggio, servono a personalizzare il calcolo delle salite. Nella parte alta ci sono i dati usati per stimare i tempi: peso, bici, aerodinamica, vento e temperatura. Tutti questi valori sono impostati su uno standard, ovviamente, potrebbero esserci molte differenze tra due persone diverse, di peso ma anche degli altri parametri.</p>
+<p>Per andare più a fondo c’è <a href="https://il-bonvi.github.io/Air-density-Power-Cycling-Calculator/" target="_blank" rel="noopener">Bonvi Cycling Tools</a>, un calcolatore basato sul modello fisico della pedalata. Converte potenza in velocità e viceversa, mostra quanto contano i chili in salita (in secondi o in watt) e quali fattori incidono di più sul tempo. Calcola densità dell’aria e pressione in quota.</p>
+<p>Nella parte bassa ci sono le regole con cui le salite vengono riconosciute, utili se ne manca una o se due andrebbero unite: sono spiegate in <a href={`${base}/come-rilevate-salite`}>Come vengono rilevate le salite</a>. Cambiandole si perdono gli estremi spostati a mano.</p>
+</section>
+
+<p>Tutto resta salvato nel browser, gara per gara. Sono stime: in corsa ci sono anche gruppo e tattica.</p>
+      </article>
+    </div>
+  </main>
+  <footer><a href="https://linktr.ee/bonvicin.coaching" target="_blank">&copy; 2026 Andrea Bonvicin — BRD Race Database — Licenza AGPL v3</a></footer>
+</div>
+</Base>
+
+<!-- Drawer mobile (stesso comportamento delle altre pagine) -->
+<script>
+  const menuBtn = document.getElementById('menu-btn') as HTMLElement;
+  const overlay = document.getElementById('sidebar-overlay') as HTMLElement;
+  const sidebar = document.getElementById('sidebar') as HTMLElement;
+
+  function openDrawer() { sidebar.classList.add('open'); overlay.classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function closeDrawer() { sidebar.classList.remove('open'); overlay.classList.remove('open'); document.body.style.overflow = ''; }
+
+  menuBtn?.addEventListener('click', openDrawer);
+  overlay?.addEventListener('click', closeDrawer);
+  document.querySelectorAll('.nav-link').forEach(btn => btn.addEventListener('click', closeDrawer));
+</script>
+
+
+
+<style is:global>
+  /* ── Layout pagina (stesso schema di faq.astro, ma colonna più larga per i grafici) ── */
+  .page-layout { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: 1fr auto; min-height: 100vh; }
+
+  .mobile-topbar { display: none; }
+
+  .mobile-menu-btn { background: none; border: 1px solid var(--border); border-radius: 3px; cursor: pointer; padding: 0.4rem 0.65rem; font-size: 1.1rem; color: var(--text); line-height: 1; transition: border-color 0.15s; }
+
+  .mobile-menu-btn:hover { border-color: var(--text2); }
+
+  .main { padding: 3rem 3.5rem; max-width: 960px; min-width: 0; }
+
+  .page-content { display: flex; flex-direction: column; gap: 2.5rem; }
+
+  .page-header { border-bottom: 1px solid var(--border); padding-bottom: 2rem; }
+
+  .back-link { display: inline-block; font-family: var(--font-mono); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text2); margin-bottom: 1.25rem; transition: color 0.15s; }
+
+  .back-link:hover { color: var(--accent); }
+
+  .page-tag { font-family: var(--font-mono); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--accent); margin-bottom: 0.75rem; }
+
+  .page-title { font-family: var(--font-display); font-size: 2.8rem; font-weight: 800; letter-spacing: 0.01em; line-height: 1; margin-bottom: 1rem; color: var(--text); }
+
+  .page-lead { font-size: 1.05rem; color: var(--text2); line-height: 1.6; max-width: 680px; }
+
+  .page-lead b { color: var(--text); font-weight: 500; }
+
+  .faq-cta { display: flex; align-items: center; gap: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); flex-wrap: wrap; }
+
+  .faq-cta p { font-size: 0.88rem; color: var(--text2); }
+
+  .cta-btn { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.75rem 1.25rem; border-radius: 3px; text-decoration: none; background: var(--text); color: var(--bg); border: 1px solid var(--text); transition: all 0.15s; display: inline-block; }
+
+  .cta-btn:hover { background: var(--accent); border-color: var(--accent); }
+
+  footer { grid-column: 1 / -1; grid-row: 2; text-align: center; padding: 1rem 1.25rem; background: var(--bg2); color: var(--text2); font-size: 0.8rem; border-top: 1px solid var(--border); flex-shrink: 0; }
+
+  footer a { color: var(--text2); text-decoration: none; font-weight: 500; transition: color 0.2s; }
+
+  footer a:hover { color: var(--accent); }
+
+  @media (max-width: 768px) {
+    .page-layout { grid-template-columns: 1fr; }
+    .mobile-topbar { display: flex; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); background: var(--bg); position: sticky; top: 0; z-index: 10; margin-bottom: 1.5rem; }
+    .main { padding: 0 1rem calc(1.5rem + env(safe-area-inset-bottom, 0.5rem)); }
+    .page-title { font-size: 2rem; }
+  }
+
+  
+  .main { max-width: 1000px; }
+  .tut p { font-size: 0.95rem; line-height: 1.7; color: var(--text2); margin: 0.6rem 0; }
+  .tut a { color: var(--accent); }
+  .tut section { margin: 2rem 0; border-top: 3px solid var(--text); padding-top: 0.75rem; }
+  .tut h2 { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; margin-bottom: 0.75rem; }
+  .tut h2 span { color: var(--accent); margin-right: 0.6rem; }
+  .tut .shot { border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+</style>

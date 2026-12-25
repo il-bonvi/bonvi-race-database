@@ -546,154 +546,31 @@
             transition: all 0.35s cubic-bezier(0.4,0,0.2,1);
         }
 
-        /* ── Street View Side Panel ── */
-        #sv-panel {
-            display: none;
-            width: 0;
-            min-width: 0;
-            overflow: hidden;
-            flex-shrink: 0;
-            transition: width 0.35s cubic-bezier(0.4,0,0.2,1);
-            background: white;
-            box-shadow: -4px 0 24px rgba(0,0,0,0.18);
-            flex-direction: column;
-            font-family: 'Inter', sans-serif;
-            height: 100vh;
-            position: sticky;
-            top: 0;
-        }
-
-        #sv-panel.open {
-            display: flex;
-            width: 420px;
-            min-width: 420px;
-        }
-
-        #sv-panel-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 14px 16px;
-            background: #1a1a1a;
-            color: white;
-            flex-shrink: 0;
-        }
-
-        #sv-panel-header h3 {
-            font-size: 0.95rem;
-            font-weight: 600;
-            margin: 0;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        #sv-close {
-            background: none;
-            border: none;
-            color: #9ca3af;
-            font-size: 1.4rem;
-            cursor: pointer;
-            line-height: 1;
-            padding: 0 4px;
-            transition: color 0.2s;
-        }
-
-        #sv-close:hover { color: white; }
-
-        #sv-minimap {
-            width: 100%;
-            height: 260px;
-            flex-shrink: 0;
-        }
-
-        #sv-info {
-            padding: 16px;
-            border-bottom: 1px solid #e5e7eb;
-            flex-shrink: 0;
-        }
-
-        #sv-coords {
-            font-size: 0.75rem;
-            color: #9ca3af;
-            margin-bottom: 10px;
-            font-family: monospace;
-        }
-
-        #sv-stats {
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 8px;
-            margin-bottom: 14px;
-        }
-
-        .sv-stat {
-            background: #f9fafb;
-            border-radius: 6px;
-            padding: 8px 10px;
-            text-align: center;
-        }
-
-        .sv-stat-label {
-            font-size: 0.65rem;
-            color: #6b7280;
-            text-transform: uppercase;
-            font-weight: 500;
-            margin-bottom: 2px;
-        }
-
-        .sv-stat-value {
-            font-size: 1rem;
-            font-weight: 700;
-            color: #1a1a1a;
-        }
-
-        #sv-open-btn {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            width: 100%;
-            padding: 12px;
-            background: #fc5200;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-size: 0.95rem;
-            font-weight: 600;
-            cursor: pointer;
-            text-decoration: none;
-            transition: background 0.2s;
-        }
-
-        #sv-open-btn:hover { background: #e04800; }
-
-        #sv-hint {
-            padding: 12px 16px;
-            background: #fff7ed;
-            border-top: 1px solid #fed7aa;
-            font-size: 0.78rem;
-            color: #92400e;
-            flex-shrink: 0;
-        }
-
-        #sv-gradient-bar {
-            flex: 1;
-            overflow-y: auto;
-            padding: 16px;
-        }
-
-        .sv-gradient-title {
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: #374151;
-            margin-bottom: 10px;
-        }
-
-        #sv-gradient-chart {
-            width: 100%;
-            height: 100px;
-        }
+        /* ── Street View Side Panel (stile "telemetria") ── */
+        #sv-panel { display: none; width: 0; min-width: 0; overflow: hidden; flex-shrink: 0; transition: width 0.35s cubic-bezier(0.4,0,0.2,1); background: #fbfaf7; border-left: 1px solid #16181d; flex-direction: column; font-family: 'Inter', sans-serif; height: 100vh; position: sticky; top: 0; }
+        #sv-panel.open { display: flex; width: 420px; min-width: 420px; overflow-y: auto; }
+        #sv-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 0.55rem 0.9rem; background: #fff; border-top: 3px solid #16181d; border-bottom: 1px solid #e7e5df; flex-shrink: 0; }
+        #sv-panel-header h3 { margin: 0; font-size: 0.72rem; color: #16181d; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+        #sv-panel-header h3 svg { display: none; }
+        #sv-close { background: none; border: none; color: #7a7f87; font-size: 1.3rem; cursor: pointer; line-height: 1; padding: 0 4px; }
+        #sv-close:hover { color: #fc5200; }
+        #sv-minimap { width: 100%; height: 260px; flex-shrink: 0; border-bottom: 1px solid #e7e5df; }
+        #sv-info { padding: 0.8rem 0.9rem 0.9rem; flex-shrink: 0; }
+        #sv-coords { font-size: 0.66rem; color: #7a7f87; margin-bottom: 0.7rem; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+        #sv-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 0.9rem; }
+        .sv-stat { --c: #2563eb; border-top: 3px solid var(--c); padding-top: 0.35rem; }
+        .sv-stat:nth-child(2) { --c: #0d9488; }
+        .sv-stat:nth-child(3) { --c: #fc5200; }
+        .sv-stat-label { font-size: 0.62rem; color: var(--c); margin-bottom: 0.2rem; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+        .sv-stat-value { font-size: 1.65rem; line-height: 1; color: #16181d; white-space: nowrap; font-family: 'Barlow Condensed', 'Inter', sans-serif; font-weight: 600; font-variant-numeric: tabular-nums; }
+        #sv-open-btn { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; padding: 0.7rem; background: #16181d; color: #fff; border-radius: 2px; text-decoration: none; font-size: 0.72rem; transition: background 0.15s; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+        #sv-open-btn:hover { background: #fc5200; }
+        #sv-hint { padding: 0.6rem 0.9rem; border-block: 1px solid #e7e5df; font-size: 0.76rem; color: #7a7f87; flex-shrink: 0; }
+        #sv-hint strong { color: #16181d; font-weight: 600; }
+        #sv-gradient-bar { flex: 1 0 auto; padding: 0.8rem 0.9rem; }
+        .sv-gradient-title { font-size: 0.66rem; color: #16181d; margin-bottom: 0.6rem; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+        #sv-gradient-chart { width: 100%; height: 100px; }
+        #sv-gradient-chart text { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
 
     @media (max-width: 768px) {
             .container { padding: 0.3rem; }

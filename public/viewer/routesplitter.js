@@ -2,7 +2,7 @@
 const SUGGERIMENTI_WKG = [4, 5, 6, 7];   // provvisori: in futuro per categoria
 const RS_MIN_GRADE = 4;                 // % media minima per usare i W/kg nei settori custom
 const RS_KEY = 'brd-routesplitter-' + new URLSearchParams(location.search).get('gara');
-let RS = { avg: null, climbs: null, wkg: '', start: '', add: [], del: [], rows: {} };
+let RS = { avg: null, climbs: null, wkg: '', start: '', add: [], del: [], rows: {}, det: {} };
 try { Object.assign(RS, JSON.parse(localStorage.getItem(RS_KEY))); } catch (e) {}
 const rsSave = () => { try { localStorage.setItem(RS_KEY, JSON.stringify(RS)); } catch (e) {} };
 const $ = id => document.getElementById(id);
@@ -10,7 +10,7 @@ let rsClimbs = [], rsCuts = [], rsAuto = [];   // rsAuto: salite come rilevate
 
 // Stessi filtri di detectAndDisplayClimbs (core-climbs), senza la sua interfaccia
 function rsDetect() {
-    const d = CLIMB_PARAMS_DEFAULTS, pts = routeData.points;
+    const d = { ...CLIMB_PARAMS_DEFAULTS, ...RS.det }, pts = routeData.points;
     const { sections, climbs } = detectClimbsByProminence(d);
     return climbs.map(c => ({ startIndex: sections[c.startSegment].startIndex, endIndex: sections[c.endSegment].endIndex }))
         .filter(c => {
@@ -189,12 +189,14 @@ function rsProfile(rows) {
     });
     rows.forEach(r => {
         const x0 = x(pts[r.a].dist), x1 = x(pts[r.b].dist), mid = (x0 + x1) / 2;
-        if (x1 - x0 < 64 || mid < 0 || mid > W) return;
+        // le salite (W/kg) mostrano i valori anche se strette
+        if (x1 - x0 < (r.canW ? 30 : 64) || mid < 0 || mid > W) return;
         const lg = c.append('g').attr('transform', `translate(${mid},26)`);
         [r.nome, (r.len / 1000).toFixed(1) + ' km', `+${Math.round(r.up)} m · ${r.grade.toFixed(1)}%`,
             r.time ? predictFormatTime(r.time) : '', r.time ? (r.len / r.time * 3.6).toFixed(1) + ' km/h' : ''].forEach((t, k) =>
             lg.append('text').attr('text-anchor', 'middle').attr('y', k ? 1 + k * 11 : 0).attr('font-size', k ? 9.5 : 12)
-                .attr('font-weight', k ? 600 : 800).style('fill', k ? '#64748b' : '#334155').text(t));
+                .attr('font-weight', k ? 600 : 800).style('fill', k ? '#64748b' : '#334155')
+                .attr('stroke', '#fff').attr('stroke-width', 3).attr('paint-order', 'stroke').text(t));
     });
     const sel = c.append('rect').attr('height', H).attr('fill', 'rgba(252,82,0,.15)').attr('stroke', '#fc5200');
     const cross = g.append('line').attr('y2', H).attr('stroke', '#555').attr('stroke-dasharray', '4,3').attr('opacity', 0);
@@ -365,14 +367,50 @@ $('rs-params').onchange = e => {
     if (Number.isFinite(v) && (k !== 'weight' || v > 0)) _predictSaved[k] = v;
     predictSave(); rsRender();
 };
+// Parametri di rilevamento: [chiave, etichetta, unità, min, max, passo, fattore di visualizzazione]
+const RS_DET = [
+    ['smoothM', 'Smoothing quota', 'm', 0, 150, 5],
+    ['refGrade', 'Pendenza di riferimento', '%', 0, 6, 0.5],
+    ['dropTol', 'Tolleranza', 'm', 2, 80, 1],
+    ['minAvgGrade', 'Pendenza media min.', '%', 0, 12, 0.5],
+    ['mergePausePct', 'Unisci: pausa max', '%', 0, 100, 5],
+    ['mergeDropPct', 'Unisci: calo max', '%', 0, 100, 5],
+    ['minSegments', 'Lunghezza min.', 'm', 100, 1500, 50, 50],
+    ['minDifficulty', 'Difficoltà min.', '', 1, 200, 5]
+];
+function rsFillDet() {
+    const d = { ...CLIMB_PARAMS_DEFAULTS, ...RS.det };
+    $('rs-det').innerHTML = RS_DET.map(([k, label, unit, min, max, step, f = 1]) =>
+        `<label>${label} <input type="number" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${d[k] * f}"> ${unit}</label>`).join('')
+        + '<button type="button">Valori iniziali</button>';
+}
+function rsRedetect() {
+    rsSave(); rsFillDet();
+    if (!routeData) return;
+    rsAuto = rsDetect();
+    rsClimbs = rsAuto.map(c => ({ ...c }));
+    RS.climbs = null; rsSel = null;
+    rsBuildCuts(); rsSave(); rsRender();
+}
+rsFillDet();
+$('rs-det').onchange = e => {
+    const k = e.target.dataset.k, [, , , min, max, , f = 1] = RS_DET.find(x => x[0] === k);
+    const v = parseFloat(e.target.value);
+    if (!Number.isFinite(v)) return rsFillDet();
+    RS.det[k] = Math.min(max, Math.max(min, v)) / f;
+    rsRedetect();
+};
+$('rs-det').onclick = e => {
+    if (e.target.tagName === 'BUTTON') { RS.det = {}; rsRedetect(); }
+};
 $('rs-params').onclick = e => {
     if (e.target.tagName !== 'BUTTON') return;
     RS_FIELDS.forEach(([k]) => delete _predictSaved[k]);
     predictSave(); rsFillParams(); rsRender();
 };
 $('rs-gear').onclick = () => {
-    $('rs-params').hidden = !$('rs-params').hidden;
-    $('rs-gear').setAttribute('aria-expanded', !$('rs-params').hidden);
+    $('rs-settings').hidden = !$('rs-settings').hidden;
+    $('rs-gear').setAttribute('aria-expanded', !$('rs-settings').hidden);
 };
 $('rs-unzoom').onclick = () => { rsZoom = null; rsRender(); };
 

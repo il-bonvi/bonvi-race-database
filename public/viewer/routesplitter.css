@@ -19,8 +19,7 @@ body { font-family: Inter, sans-serif; }
 .rs-table input[type=text] { width: 9rem; }
 .rs-note { padding: 0 1rem; font-size: .8rem; color: #6b7280; }
 #rs-profile { cursor: crosshair; }
-#rs-params[hidden] { display: none; }
-#rs-gear, #rs-params button { font: 500 .8rem Inter, sans-serif; background: #fff; color: #16181d; border: 1px solid #16181d; border-radius: 3px; padding: .35rem .7rem; cursor: pointer; }
+#rs-gear, #rs-params button, #rs-det button { font: 500 .8rem Inter, sans-serif; background: #fff; color: #16181d; border: 1px solid #16181d; border-radius: 3px; padding: .35rem .7rem; cursor: pointer; }
 .rs-summary p { grid-column: 1 / -1; margin: 0; color: #c2410c; }
 .rs-table input[data-f="da"], .rs-table input[data-f="a"] { width: 4.8rem; }
 .container { max-width: none; width: 100%; box-sizing: border-box; padding-inline: 20px; }
@@ -66,7 +65,7 @@ body { font-family: Inter, sans-serif; }
 .rs-back:hover span { transform: translateX(-4px); }
 /* barra: stessa altezza per campi e pulsanti */
 .rs-bar { align-items: center; }
-.rs-bar input, #rs-hints button, #rs-gear, #rs-params button { box-sizing: border-box; height: 36px; }
+.rs-bar input, #rs-hints button, #rs-gear, #rs-params button, #rs-det button { box-sizing: border-box; height: 36px; }
 #rs-hints button { min-width: 36px; font-size: .9rem; }
 /* tabella: la prima riga di ogni cella è alta quanto un campo */
 .rs-table tbody td { line-height: 28px; }
@@ -90,3 +89,11 @@ body { font-family: Inter, sans-serif; }
   .rs-pts { font-size: .65rem; }
 }
 .rs-table { border-collapse: separate; border-spacing: 0; }
+
+.rs-howto { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; align-items: center; margin: .5rem 0 1rem; font-size: .8rem; color: #6b7280; }
+.rs-howto b { margin-right: .4rem; font: 600 1.05rem 'Barlow Condensed', sans-serif; color: #fc5200; }
+.rs-howto a, .rs-h a { margin-left: auto; font: 500 .7rem 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: #16181d; text-decoration: none; }
+.rs-howto a:hover, .rs-h a:hover { color: #fc5200; }
+.rs-h { display: flex; gap: 1rem; margin: 0 0 -.1rem; font: 500 .7rem 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+#rs-settings .rs-bar { margin: .4rem 0 .9rem; }
+.rs-h-note { margin: -.4rem 0 1.25rem; font-size: .75rem; color: #6b7280; }

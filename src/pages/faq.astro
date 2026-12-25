@@ -15,7 +15,7 @@ const faqs_it = [
   },
   {
     q: "Come funziona Street View?",
-    a: "Clic destro su qualsiasi punto del tracciato apre Google Street View in una nuova scheda, centrato esattamente su quella coordinata GPS. Non è un'integrazione embedded — per quella servirebbero le API Google a pagamento — ma funziona perfettamente per esplorare il percorso in anticipo. Su mobile invece devi tenere premuto sulla mappa"
+    a: "Clic destro su un punto del tracciato o dell'altimetria (da telefono, tieni premuto sulla mappa): si apre un pannello con la foto aerea, quota e pendenza di quel punto e il pulsante per aprirlo in Google Street View. A volte l'orientamento della vista è sbagliato."
   },
   {
     q: "Su telefono non va così bene",
@@ -25,6 +25,11 @@ const faqs_it = [
     q: "Come vengono rilevate le salite?",
     a: "Le salite vengono rilevate automaticamente secondo un algoritmo basato su: pendenza, lunghezza, dislivello e continuità. Non è perfetto, essendo un rilevamento automatico, ma in generale funziona abbastanza bene. Se noti errori evidenti, segnala e vedo di correggerli.",
     link: { href: "/come-rilevate-salite", label: "Spiegazione dettagliata, con grafici interattivi →" }
+  },
+  {
+    q: "Cos'è RouteSplitter?",
+    a: "È lo strumento del sito per preparare una gara: il percorso viene diviso in tratti e, impostando la media e i W/kg in salita, si ottengono tempi e orari di passaggio. Si apre dalla mappa di ogni gara.",
+    link: { href: "/come-usare-routesplitter", label: "Guida a RouteSplitter →" }
   },
   {
     q: "Il sito è gratuito?",
@@ -40,7 +45,7 @@ const faqs_it = [
   },
   {
     q: "Posso scaricare il file GPX di una gara?",
-    a: "Sì. Funzinalità aggiunta da poco per le fans."
+    a: "Sì. Funzionalità aggiunta da poco per le fans."
   },
   {
     q: "Posso farmi allenare da te?",
@@ -71,7 +76,7 @@ const faqs_en = [
   },
   {
     q: "How does Street View work?",
-    a: "Right-clicking on any point of the route opens Google Street View in a new tab, centred exactly on that GPS coordinate. It's not an embedded integration — that would require paid Google APIs — but it works perfectly for exploring the route in advance. On mobile you need to long-press on the map instead."
+    a: "Right-click a point on the route or on the elevation profile (on mobile, long-press the map): a side panel opens with the aerial view, altitude and gradient of that point, and a button to open it in Google Street View. The view is sometimes oriented the wrong way."
   },
   {
     q: "It doesn't work that well on mobile",
@@ -81,6 +86,11 @@ const faqs_en = [
     q: "How are climbs detected?",
     a: "Climbs are detected automatically using an algorithm based on: gradient, length, elevation gain and continuity. It's not perfect, being an automatic detection, but it generally works well enough. If you notice obvious errors, let me know and I'll look into fixing them.",
     link: { href: "/come-rilevate-salite", label: "Detailed explanation with interactive charts (in Italian) →" }
+  },
+  {
+    q: "What is RouteSplitter?",
+    a: "It is the site tool for preparing a race: the route is split into sections and, given the average speed and climbing W/kg, it returns times and passing times. It opens from each race map.",
+    link: { href: "/come-usare-routesplitter", label: "RouteSplitter guide (in Italian) →" }
   },
   {
     q: "Is the site free?",
@@ -96,7 +106,7 @@ const faqs_en = [
   },
   {
     q: "Can I download the GPX file of a race?",
-    a: "No. If you need the file for a specific race, contact me and we'll figure out how to proceed."
+    a: "Yes, there is a download button on the route view."
   },
   {
     q: "Can I get coached by you?",
