@@ -265,6 +265,7 @@ const backLabel = isTappa && gara.corsa_a_tappe_titolo
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{titoloVisibile} — Race DB</title>
+  <script is:inline src={`${base}/brd-en.js`}></script>
   <meta name="description" content={`${titoloVisibile} - ${gara.luogo ?? ''} - ${isContenitore ? gara.n_tappe + (isCampionato ? ' prove' : ' tappe') : (gara.distanza_km + 'km')}`} />
 
   <!-- ── Favicon & PWA ─────────────────────────────────────────────────

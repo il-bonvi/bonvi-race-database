@@ -16,6 +16,8 @@ const shot = (html: string) => `<template shadowrootmode="open"><style>${css}\n$
 
 <Base title="Come usare RouteSplitter — Race Database by Bonvi" description="Guida a RouteSplitter: media totale, W/kg in salita, tratti, punti sul profilo, tabella e parametri.">
 <link slot="head" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Barlow+Condensed:wght@500;600&display=swap" />
+<script is:inline src={`${base}/brd-en.js`}></script>
+<script is:inline>if (document.documentElement.lang === 'en') document.title = 'How to use RouteSplitter — Race Database by Bonvi';</script>
 <div class="page-layout">
   <Sidebar current="faq" />
   <main class="main">
@@ -23,51 +25,88 @@ const shot = (html: string) => `<template shadowrootmode="open"><style>${css}\n$
     <div class="page-content">
       <header class="page-header">
         <a href={`${base}/faq`} class="back-link">← FAQ</a>
-        <div class="page-tag">Guida</div>
+        <div class="page-tag"><span lang="it">Guida</span><span lang="en">Guide</span></div>
         <h1 class="page-title">RouteSplitter</h1>
       </header>
 
       <article class="tut">
-<p>RouteSplitter è lo strumento del sito per preparare una gara. Il percorso viene diviso in tratti (le salite e quello che sta in mezzo) e per ognuno si ottengono velocità, tempo e ora di passaggio.</p>
-<p>Si apre dalla mappa di una gara. L’esempio qui sotto è la Tappa 2 del Tour du Gévaudan Occitanie femmes, Mende › Mende (La Croix Neuve): 81 km, quattro volte la stessa salita e poi l’arrivo in cima. <a href={`${base}/routesplitter.html?gara=tour-du-gevaudan-occitanie-femmes-S2-2026-DJ`}>Apri l’esempio →</a></p>
-<p><em>Media, W/kg e velocità dell’esempio sono dati inventati: servono solo a mostrare come funziona.</em></p>
+<p lang="it">RouteSplitter è lo strumento del sito per preparare una gara. Il percorso viene diviso in tratti (le salite e quello che sta in mezzo) e per ognuno si ottengono velocità, tempo e ora di passaggio.</p>
+<p lang="en">RouteSplitter is the site’s tool for preparing a race. The route is split into sections (the climbs and what lies between them) and for each one you get speed, time and time of day.</p>
+<p lang="it">Si apre dalla mappa di una gara. L’esempio qui sotto è la Tappa 2 del Tour du Gévaudan Occitanie femmes, Mende › Mende (La Croix Neuve): 81 km, quattro volte la stessa salita e poi l’arrivo in cima. <a href={`${base}/routesplitter.html?gara=tour-du-gevaudan-occitanie-femmes-S2-2026-DJ`}>Apri l’esempio →</a></p>
+<p lang="en">You open it from a race map. The example below is Stage 2 of the Tour du Gévaudan Occitanie femmes, Mende › Mende (La Croix Neuve): 81 km, the same climb four times and then the summit finish. <a href={`${base}/routesplitter.html?gara=tour-du-gevaudan-occitanie-femmes-S2-2026-DJ`}>Open the example →</a></p>
+<p lang="it"><em>Media, W/kg e velocità dell’esempio sono dati inventati: servono solo a mostrare come funziona.</em></p>
+<p lang="en"><em>The average, W/kg and speeds in the example are made up: they only show how it works.</em></p>
 
 <section>
-<h2><span>1</span>Partenza e media</h2>
+<h2 lang="it"><span>1</span>Partenza e media</h2>
+<h2 lang="en"><span>1</span>Start time and average</h2>
 <div class="shot" role="img" aria-label="Totali, ora di partenza, media totale e W/kg" set:html={shot(media)} />
-<p>Si scrive l’ora di partenza e la media che ci si aspetta su tutta la gara. Nell’esempio: 13:30 e 34 km/h.</p>
-<p>In alto compaiono il tempo totale (2:22’58”) e l’arrivo (15:52). “Fuori salita” è la velocità che serve sul resto del percorso per stare in quella media: qui 38,6 km/h. Non va inserita, viene calcolata.</p>
+<p lang="it">Si scrive l’ora di partenza e la media che ci si aspetta su tutta la gara. Nell’esempio: 13:30 e 34 km/h.</p>
+<p lang="en">Enter the start time and the average you expect over the whole race. In the example: 13:30 and 34 km/h.</p>
+<p lang="it">In alto compaiono il tempo totale (2:22’58”) e l’arrivo (15:52). “Fuori salita” è la velocità che serve sul resto del percorso per stare in quella media: qui 38,6 km/h. Non va inserita, viene calcolata.</p>
+<p lang="en">The total time (2:22’58”) and the finish time (15:52) appear at the top. “Off climbs” is the speed needed on the rest of the route to hit that average: here 38.6 km/h. You don’t enter it, it is calculated.</p>
 </section>
 
 <section>
-<h2><span>2</span>W/kg sulle salite</h2>
+<h2 lang="it"><span>2</span>W/kg sulle salite</h2>
+<h2 lang="en"><span>2</span>W/kg on climbs</h2>
 <div class="shot" role="img" aria-label="Tabella dei tratti con W/kg, velocità, tempo e passaggio" set:html={shot(tabella)} />
-<p>Il campo “W/kg, tutte le salite” vale per ogni salita: nell’esempio 5, che in tabella appare in grigio. Per dare un valore diverso a una salita si scrive direttamente nella sua riga: qui la seconda è a 5,1, la terza a 5,3 e la quarta a 4,7.</p>
-<p>Di ogni tratto si leggono distanza, dislivello, pendenza, velocità, tempo e passaggio. Il numero piccolo sotto è il totale dalla partenza. La salita finale, per esempio, comincia alle 15:36 e dura 11’33”.</p>
-<p>Nei tratti indicati con “Velocità” la stima dai watt alla velocità è volutamente omessa, per mantenere lo strumento facile e comprensibile a tutti. Si inserisce direttamente la velocità prevista: qui va da 36,5 a 44 km/h. Il Tratto 6 è lasciato vuoto e viene calcolato per rispettare la media di 34.</p>
+<p lang="it">Il campo “W/kg, tutte le salite” vale per ogni salita: nell’esempio 5, che in tabella appare in grigio. Per dare un valore diverso a una salita si scrive direttamente nella sua riga: qui la seconda è a 5,1, la terza a 5,3 e la quarta a 4,7.</p>
+<p lang="en">The “W/kg, all climbs” field applies to every climb: 5 in the example, shown in grey in the table. To give one climb a different value, type it straight into its row: here the second is 5.1, the third 5.3 and the fourth 4.7.</p>
+<p lang="it">Di ogni tratto si leggono distanza, dislivello, pendenza, velocità, tempo e passaggio. Il numero piccolo sotto è il totale dalla partenza. La salita finale, per esempio, comincia alle 15:36 e dura 11’33”.</p>
+<p lang="en">Each section shows distance, elevation, gradient, speed, time and time of day. The small number underneath is the total from the start. The final climb, for instance, begins at 15:36 and lasts 11’33”.</p>
+<p lang="it">Nei tratti indicati con “Velocità” la stima dai watt alla velocità è volutamente omessa, per mantenere lo strumento facile e comprensibile a tutti. Si inserisce direttamente la velocità prevista: qui va da 36,5 a 44 km/h. Il Tratto 6 è lasciato vuoto e viene calcolato per rispettare la media di 34.</p>
+<p lang="en">In sections marked “Speed” the watts-to-speed estimate is deliberately left out, to keep the tool simple for everyone. You enter the expected speed directly: here it ranges from 36.5 to 44 km/h. Section 6 is left empty and is calculated to meet the 34 average.</p>
 </section>
 
 <section>
-<h2><span>3</span>Sistemare i tratti</h2>
+<h2 lang="it"><span>3</span>Sistemare i tratti</h2>
+<h2 lang="en"><span>3</span>Adjusting the sections</h2>
 <div class="shot" role="img" aria-label="Profilo con un punto aggiunto e selezionato" set:html={shot(punti)} />
-<p>I punti numerati sono i confini dei tratti. La figura mostra la seconda metà della gara, ingrandita. Con un clic sul profilo si aggiunge un punto: qui il numero 10, che divide in Tratto 5 e Tratto 6 il pezzo fra le ultime due salite, con velocità diverse.</p>
-<p>I punti si spostano trascinandoli. Per toglierne uno si seleziona e si preme “Elimina il punto”; “Ripristina” torna alla divisione iniziale.</p>
-<p>Trascinando lontano dai punti si ingrandisce quella zona, e con un doppio clic si torna indietro. Sui tratti creati a mano i W/kg sono disponibili dal 4&nbsp;% di pendenza media.</p>
+<p lang="it">I punti numerati sono i confini dei tratti. La figura mostra la seconda metà della gara, ingrandita. Con un clic sul profilo si aggiunge un punto: qui il numero 10, che divide in Tratto 5 e Tratto 6 il pezzo fra le ultime due salite, con velocità diverse.</p>
+<p lang="en">The numbered points are the section boundaries. The figure shows the second half of the race, zoomed in. Clicking the profile adds a point: here number 10, which splits the stretch between the last two climbs into Section 5 and Section 6, with different speeds.</p>
+<p lang="it">I punti si spostano trascinandoli. Per toglierne uno si seleziona e si preme “Elimina il punto”; “Ripristina” torna alla divisione iniziale.</p>
+<p lang="en">Drag points to move them. To remove one, select it and press “Delete point”; “Restore” goes back to the initial split.</p>
+<p lang="it">Trascinando lontano dai punti si ingrandisce quella zona, e con un doppio clic si torna indietro. Sui tratti creati a mano i W/kg sono disponibili dal 4&nbsp;% di pendenza media.</p>
+<p lang="en">Dragging away from the points zooms into that area, and a double click zooms back out. On sections you create by hand, W/kg is available from 4&nbsp;% average gradient.</p>
 </section>
 
 <section>
-<h2><span>4</span>Parametri</h2>
+<h2 lang="it"><span>4</span>Parametri</h2>
+<h2 lang="en"><span>4</span>Settings</h2>
 <div class="shot" role="img" aria-label="Parametri di calcolo e di rilevamento salite" set:html={shot(parametri)} />
-<p>Le impostazioni avanzate, nel pulsante “Parametri” con l’ingranaggio, servono a personalizzare il calcolo delle salite. Nella parte alta ci sono i dati usati per stimare i tempi: peso, bici, aerodinamica, vento e temperatura. Tutti questi valori sono impostati su uno standard, ovviamente, potrebbero esserci molte differenze tra due persone diverse, di peso ma anche degli altri parametri.</p>
-<p>Per andare più a fondo c’è <a href="https://il-bonvi.github.io/Air-density-Power-Cycling-Calculator/" target="_blank" rel="noopener">Bonvi Cycling Tools</a>, un calcolatore basato sul modello fisico della pedalata. Converte potenza in velocità e viceversa, mostra quanto contano i chili in salita (in secondi o in watt) e quali fattori incidono di più sul tempo. Calcola densità dell’aria e pressione in quota.</p>
-<p>Nella parte bassa ci sono le regole con cui le salite vengono riconosciute, utili se ne manca una o se due andrebbero unite: sono spiegate in <a href={`${base}/come-rilevate-salite`}>Come vengono rilevate le salite</a>. Cambiandole si perdono gli estremi spostati a mano.</p>
+<p lang="it">Le impostazioni avanzate, nel pulsante “Parametri” con l’ingranaggio, servono a personalizzare il calcolo delle salite. Nella parte alta ci sono i dati usati per stimare i tempi: peso (il più importante, perché determina i watt), bici, aerodinamica, vento e temperatura.</p>
+<p lang="en">The advanced options, behind the “Settings” gear button, customise the climb calculation. The top part holds the data used to estimate times: weight (the most important, as it determines the watts), bike, aerodynamics, wind and temperature.</p>
+<ul lang="it">
+  <li><b>Peso</b>: Peso del solo atleta, senza bici né equipaggiamento. In salita è il dato che conta di più: con i W/kg determina anche i watt.</li>
+  <li><b>Bici</b>: Bici, casco, scarpe, borracce e ricambi al via. Massa totale = atleta + bici.</li>
+  <li><b><a href="https://www.mdpi.com/2076-3417/10/23/8635" target="_blank" rel="noopener">CdA</a></b>: Area frontale × coefficiente aerodinamico. Valori tipici: crono 0,20–0,25 · strada in presa bassa 0,30–0,35 · sulle leve 0,35–0,40 · posizione eretta 0,45 m² e oltre.</li>
+  <li><b><a href="https://www.bicyclerollingresistance.com/road-bike-reviews/compare" target="_blank" rel="noopener">Crr</a></b>: Coefficiente di resistenza al rotolamento. Su asfalto liscio: copertoni veloci 0,002–0,003 · standard 0,004–0,005 · asfalto rovinato o gravel 0,006–0,010.</li>
+  <li><b><a href="https://www.cyclingabout.com/how-much-does-a-dirty-bicycle-chain-slow-you-down/" target="_blank" rel="noopener">Drivetrain loss</a></b>: Quota di potenza persa fra pedali e ruota posteriore. Catena pulita e lubrificata: 2–3% · bagnata: circa 5% · fangosa e asciutta: circa 7% · senza lubrificante: 8–10%.</li>
+  <li><b>Vento</b>: Vento costante su tutto il percorso: positivo se contrario, negativo se a favore. Non tiene conto della direzione della strada.</li>
+  <li><b>Temperatura</b>: Con la quota del percorso serve a calcolare la densità dell’aria: con caldo e altitudine l’aria è meno densa e, a pari watt, si va un po’ più veloci.</li>
+</ul>
+<ul lang="en">
+  <li><b>Weight</b>: Rider only, without bike or kit. It matters most on climbs: together with W/kg it also sets the watts.</li>
+  <li><b>Bike</b>: Bike, helmet, shoes, bottles and spares at the start. Total mass = rider + bike.</li>
+  <li><b><a href="https://www.mdpi.com/2076-3417/10/23/8635" target="_blank" rel="noopener">CdA</a></b>: Frontal area × drag coefficient. Typical values: time trial 0.20–0.25 · road, in the drops 0.30–0.35 · on the hoods 0.35–0.40 · upright 0.45 m² and above.</li>
+  <li><b><a href="https://www.bicyclerollingresistance.com/road-bike-reviews/compare" target="_blank" rel="noopener">Crr</a></b>: Rolling resistance coefficient. On smooth tarmac: fast tyres 0.002–0.003 · standard 0.004–0.005 · rough tarmac or gravel 0.006–0.010.</li>
+  <li><b><a href="https://www.cyclingabout.com/how-much-does-a-dirty-bicycle-chain-slow-you-down/" target="_blank" rel="noopener">Drivetrain loss</a></b>: Share of power lost between pedals and rear wheel. Clean, lubricated chain: 2–3% · wet: about 5% · muddy and dry: about 7% · unlubricated: 8–10%.</li>
+  <li><b>Wind</b>: Constant wind over the whole route: positive for headwind, negative for tailwind. Road direction is not taken into account.</li>
+  <li><b>Temperature</b>: With the route altitude it gives the air density: heat and altitude make the air thinner, so the same watts go slightly faster.</li>
+</ul>
+<p lang="it">Per andare più a fondo c’è <a href="https://il-bonvi.github.io/Air-density-Power-Cycling-Calculator/" target="_blank" rel="noopener">Bonvi Cycling Tools</a>, un calcolatore basato sul modello fisico della pedalata. Converte potenza in velocità e viceversa, mostra quanto contano i chili in salita (in secondi o in watt) e quali fattori incidono di più sul tempo. Calcola densità dell’aria e pressione in quota.</p>
+<p lang="en">To dig deeper there is <a href="https://il-bonvi.github.io/Air-density-Power-Cycling-Calculator/" target="_blank" rel="noopener">Bonvi Cycling Tools</a>, a calculator based on the physics of pedalling. It converts power to speed and back, shows how much each kilo matters uphill (in seconds or watts) and which factors affect time the most. It computes air density and pressure at altitude.</p>
+<p lang="it">Nella parte bassa ci sono le regole con cui le salite vengono riconosciute, utili se ne manca una o se due andrebbero unite: sono spiegate in <a href={`${base}/come-rilevate-salite`}>Come vengono rilevate le salite</a>. Cambiandole si perdono gli estremi spostati a mano.</p>
+<p lang="en">The bottom part holds the rules used to recognise climbs, useful if one is missing or two should be merged: they are explained in <a href={`${base}/come-rilevate-salite`}>How climbs are detected</a>. Changing them discards manually moved endpoints.</p>
 </section>
 
-<p>Tutto resta salvato nel browser, gara per gara. Sono stime: in corsa ci sono anche gruppo e tattica.</p>
+<p lang="it">Tutto resta salvato nel browser, gara per gara. Sono stime: in corsa ci sono anche gruppo e tattica.</p>
+<p lang="en">Everything is saved in your browser, race by race. These are estimates: real racing also has the bunch and tactics.</p>
       </article>
     </div>
   </main>
-  <footer><a href="https://linktr.ee/bonvicin.coaching" target="_blank">&copy; 2026 Andrea Bonvicin — BRD Race Database — Licenza AGPL v3</a></footer>
+  <footer><a href="https://linktr.ee/bonvicin.coaching" target="_blank">&copy; 2026 Andrea Bonvicin — BRD Race Database — <span lang="it">Licenza AGPL v3</span><span lang="en">AGPL v3 License</span></a></footer>
 </div>
 </Base>
 

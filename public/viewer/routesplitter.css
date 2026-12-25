@@ -97,3 +97,10 @@ body { font-family: Inter, sans-serif; }
 .rs-h { display: flex; gap: 1rem; margin: 0 0 -.1rem; font: 500 .7rem 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
 #rs-settings .rs-bar { margin: .4rem 0 .9rem; }
 .rs-h-note { margin: -.4rem 0 1.25rem; font-size: .75rem; color: #6b7280; }
+/* spiegazione dei parametri */
+#rs-settings .rs-bar button.rs-i { box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid #9ca3af; color: #6b7280; font: italic 600 .75rem Georgia, serif; }
+#rs-settings .rs-bar button.rs-i:hover { border-color: #fc5200; color: #fc5200; }
+.rs-exp { white-space: pre-line; padding: .6rem .8rem; background: #fff; border-left: 3px solid #fc5200; color: #16181d; }
+.rs-exp[hidden] { display: none; }
+.rs-bar label a { color: inherit; text-decoration: underline; }
+.rs-dragging, .rs-dragging #rs-profile * { cursor: ew-resize !important; user-select: none; }

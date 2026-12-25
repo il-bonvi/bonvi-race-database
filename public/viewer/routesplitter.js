@@ -187,29 +187,41 @@ function rsProfile(rows) {
         m.append('circle').attr('cy', 0).attr('r', i === rsSel ? 12 : 9).attr('fill', color).attr('stroke', i === rsSel ? '#16181d' : '#fff').attr('stroke-width', i === rsSel ? 3 : 2);
         m.append('text').attr('y', 4).attr('text-anchor', 'middle').attr('font-size', 10).attr('font-weight', 700).style('fill', '#fff').text(n + 1);
     });
-    rows.forEach(r => {
-        const x0 = x(pts[r.a].dist), x1 = x(pts[r.b].dist), mid = (x0 + x1) / 2;
-        // le salite (W/kg) mostrano i valori anche se strette
-        if (x1 - x0 < (r.canW ? 30 : 64) || mid < 0 || mid > W) return;
-        const lg = c.append('g').attr('transform', `translate(${mid},26)`);
+    const narrow = r => x(pts[r.b].dist) - x(pts[r.a].dist) < (r.canW ? 30 : 64);   // le salite (W/kg) mostrano i valori anche se strette
+    const label = (r, parent, mid, top) => {
+        const lg = parent.append('g').attr('transform', `translate(${mid},${top})`);
         [r.nome, (r.len / 1000).toFixed(1) + ' km', `+${Math.round(r.up)} m · ${r.grade.toFixed(1)}%`,
             r.time ? predictFormatTime(r.time) : '', r.time ? (r.len / r.time * 3.6).toFixed(1) + ' km/h' : ''].forEach((t, k) =>
             lg.append('text').attr('text-anchor', 'middle').attr('y', k ? 1 + k * 11 : 0).attr('font-size', k ? 9.5 : 12)
                 .attr('font-weight', k ? 600 : 800).style('fill', k ? '#64748b' : '#334155')
                 .attr('stroke', '#fff').attr('stroke-width', 3).attr('paint-order', 'stroke').text(t));
+        return lg;
+    };
+    rows.forEach(r => {
+        const mid = (x(pts[r.a].dist) + x(pts[r.b].dist)) / 2;
+        if (!narrow(r) && mid >= 0 && mid <= W) label(r, c, mid, 26);
     });
     const sel = c.append('rect').attr('height', H).attr('fill', 'rgba(252,82,0,.15)').attr('stroke', '#fc5200');
     const cross = g.append('line').attr('y2', H).attr('stroke', '#555').attr('stroke-dasharray', '4,3').attr('opacity', 0);
     const dot = g.append('circle').attr('r', 5).attr('fill', '#fc5200').attr('stroke', '#fff').attr('stroke-width', 2).attr('opacity', 0);
+    const peek = g.append('g').attr('pointer-events', 'none');   // valori di un tratto stretto sotto il cursore
     const hit = g.append('rect').attr('width', W).attr('height', H).attr('fill', 'transparent').style('cursor', 'crosshair');
     const at = ev => Math.max(d[0], Math.min(d[1], x.invert(d3.pointer(ev, g.node())[0])));
     const tip = $('rs-tip');
-    let from = null, grab = null;   // grab: punto preso dal cursore
+    let from = null;
+    rsScale = { x, d, node: g.node() };
     const near = m => rsCuts.slice(1, -1).find(i => Math.abs(x(pts[i].dist) - x(m)) < 9);
-    const off = () => { from = null; grab = null; rsHover.remove(); cross.attr('opacity', 0); dot.attr('opacity', 0); sel.attr('width', 0); tip.hidden = true; };
-    svg.on('pointerdown', ev => { from = at(ev); grab = near(from) ?? null; })
-        .on('pointerleave', off)
+    const off = () => { from = null; peek.html(''); rsHover.remove(); cross.attr('opacity', 0); dot.attr('opacity', 0); sel.attr('width', 0); tip.hidden = true; };
+    svg.on('pointerdown', ev => {
+            const m = at(ev), point = near(m);
+            if (point === undefined) { from = m; return; }
+            ev.preventDefault();
+            off();
+            rsStartDrag(point, ev);
+        })
+        .on('pointerleave', () => { if (!rsDragging) off(); })
         .on('pointermove', ev => {
+            if (rsDragging) return;
             const m = at(ev), i = rsIndex(m), j = rsIndex(m + 100);
             cross.attr('x1', x(m)).attr('x2', x(m)).attr('opacity', 1);
             dot.attr('cx', x(m)).attr('cy', y(pts[i].ele)).attr('opacity', 1);
@@ -217,14 +229,20 @@ function rsProfile(rows) {
             hit.style('cursor', near(m) === undefined ? 'crosshair' : 'ew-resize');
             const dragged = from !== null && Math.abs(x(m) - x(from)) > 6;
             let text;
-            if (dragged && grab !== null) {
-                text = `Sposta il punto ${rsCuts.indexOf(grab) + 1}\nkm ${(m / 1000).toFixed(2)}`;
-            } else if (dragged) {
+            peek.html('');
+            if (dragged) {
                 const a = rsIndex(Math.min(m, from)), b = rsIndex(Math.max(m, from)), len = pts[b].dist - pts[a].dist;
                 sel.attr('x', x(pts[a].dist)).attr('width', x(pts[b].dist) - x(pts[a].dist));
                 text = `Selezione ${(len / 1000).toFixed(2)} km\nPendenza ${(len ? (pts[b].ele - pts[a].ele) / len * 100 : 0).toFixed(1)}%`;
             } else {
                 const r = rows.find(o => m <= pts[o.b].dist);
+                if (r && narrow(r)) {
+                    const lg = label(r, peek, 0, 34), b = lg.node().getBBox(), half = b.width / 2 + 8;
+                    lg.insert('rect', 'text').attr('x', b.x - 8).attr('y', b.y - 5).attr('width', b.width + 16).attr('height', b.height + 10)
+                        .attr('rx', 6).attr('fill', '#fff').attr('stroke', '#fc5200').attr('stroke-width', 1.5);
+                    const mid = (x(pts[r.a].dist) + x(pts[r.b].dist)) / 2;
+                    lg.attr('transform', `translate(${Math.max(half, Math.min(W - half, mid))},34)`);
+                }
                 const sec = r && r.end !== null ? r.end - r.time * (pts[r.b].dist - m) / (r.len || 1) : null;
                 text = `km ${(m / 1000).toFixed(2)}\n${Math.round(pts[i].ele)} m · ${(j > i ? (pts[j].ele - pts[i].ele) / (pts[j].dist - pts[i].dist) * 100 : 0).toFixed(1)}%`
                     + (sec === null ? '' : `\n${predictFormatTime(sec)}${RS.start ? ' · ore ' + rsClock(sec) : ''}`);
@@ -236,11 +254,9 @@ function rsProfile(rows) {
         })
         .on('pointerup', ev => {
             if (from === null) return;
-            const m = at(ev), a = from, point = grab, dragged = Math.abs(x(m) - x(a)) > 6;
+            const m = at(ev), a = from, dragged = Math.abs(x(m) - x(a)) > 6;
             off();
-            if (dragged && point !== null) { rsSel = point; return rsMovePoint(point, m); }
             if (dragged) { rsZoom = [Math.min(a, m), Math.max(a, m)]; return rsRender(); }
-            if (point !== null) { rsSel = rsSel === point ? null : point; return rsRender(); }
             // con un punto selezionato, il clic nel vuoto lo deseleziona soltanto
             if (rsSel !== null) { rsSel = null; return rsRender(); }
             // attesa breve: se arriva un doppio clic non si aggiunge nulla
@@ -273,6 +289,56 @@ function rsProfile(rows) {
             html: `<div style="width:12px;height:12px;background:${color};border:2px solid #fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,0.5)"></div>` }) })
             .bindTooltip(`${label} selezione: ${(m / 1000).toFixed(2)} km`).addTo(rsMarkers);
     });
+}
+
+// Trascinamento di un punto: a ogni fotogramma si riparte dallo stato iniziale e si applica lo spostamento,
+// così il risultato è lo stesso di un unico spostamento. Gli eventi sono su window perché il profilo si ridisegna.
+let rsScale = null, rsDragging = false;
+function rsStartDrag(i, ev) {
+    const start = ev.clientX, snap = JSON.stringify([RS, rsClimbs, rsSel]), tip = $('rs-tip');
+    let last = ev, moved = false, frame = 0;
+    const apply = () => {
+        frame = 0;
+        [RS, rsClimbs, rsSel] = JSON.parse(snap);
+        rsBuildCuts();
+        const pts = routeData.points, k = rsCuts.indexOf(i), { x, d, node } = rsScale;
+        const m = Math.max(d[0], Math.min(d[1], x.invert(d3.pointer(last, node)[0])));
+        // il punto si ferma contro quelli vicini
+        const n = Math.max(rsCuts[k - 1] + 1, Math.min(rsCuts[k + 1] - 1, rsIndex(m)));
+        rsSel = i;
+        rsMovePoint(i, pts[n].dist);
+        rsHover.setLatLng([pts[n].lat, pts[n].lon]).addTo(map);
+        tip.textContent = `Sposta il punto ${k + 1}\nkm ${(pts[n].dist / 1000).toFixed(2)}`;
+        tip.hidden = false;
+        tip.style.left = Math.min(last.clientX + 14, window.innerWidth - 160) + 'px';
+        tip.style.top = last.clientY + 14 + 'px';
+    };
+    const move = e => {
+        last = e;
+        if (Math.abs(e.clientX - start) > 6) moved = true;
+        if (moved && !frame) frame = requestAnimationFrame(apply);
+    };
+    const end = e => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+        cancelAnimationFrame(frame);
+        rsDragging = false;
+        document.body.classList.remove('rs-dragging');
+        if (moved) {
+            if (e.type === 'pointerup') { last = e; apply(); }
+        } else if (e.type === 'pointerup') {
+            rsSel = rsSel === i ? null : i;
+            rsRender();
+        }
+        tip.hidden = true;
+        rsHover.remove();
+    };
+    rsDragging = true;
+    document.body.classList.add('rs-dragging');
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
 }
 
 // Sposta il punto di indice `i` alla distanza `m`, senza superare i punti vicini
@@ -354,11 +420,38 @@ window.addEventListener('resize', () => rsRender());
 $('rs-scroll').addEventListener('scroll', rsScrollHint, { passive: true });
 
 // Ingranaggio: parametri del calcolo in salita (gli stessi del dettaglio salita)
-const RS_FIELDS = [['weight', 'Peso', 'kg', 40, 110, 1], ...PREDICT_FIELDS];
+// Etichette e unità diverse da quelle del dettaglio salita (core-predict è condiviso, non si tocca)
+const RS_NOMI = { crr: ['Crr', ''], loss: ['Drivetrain loss', '%'] };
+const RS_FIELDS = [['weight', 'Peso', 'kg', 40, 110, 1], ...PREDICT_FIELDS]
+    .map(f => RS_NOMI[f[0]] ? [f[0], ...RS_NOMI[f[0]], ...f.slice(3)] : f);
+// Spiegazione dei parametri di calcolo (pulsante i); traduzioni in brd-en.js, stessi testi nella guida
+const RS_INFO = {
+    weight: 'Peso del solo atleta, senza bici né equipaggiamento. In salita è il dato che conta di più: con i W/kg determina anche i watt.',
+    bike: 'Bici, casco, scarpe, borracce e ricambi al via. Massa totale = atleta + bici.',
+    cda: 'Area frontale × coefficiente aerodinamico.\nValori tipici: crono 0,20–0,25 · strada in presa bassa 0,30–0,35 · sulle leve 0,35–0,40 · posizione eretta 0,45 m² e oltre.',
+    crr: 'Coefficiente di resistenza al rotolamento.\nSu asfalto liscio: copertoni veloci 0,002–0,003 · standard 0,004–0,005 · asfalto rovinato o gravel 0,006–0,010.',
+    loss: 'Quota di potenza persa fra pedali e ruota posteriore.\nCatena pulita e lubrificata: 2–3% · bagnata: circa 5% · fangosa e asciutta: circa 7% · senza lubrificante: 8–10%.',
+    wind: 'Vento costante su tutto il percorso: positivo se contrario, negativo se a favore. Non tiene conto della direzione della strada.',
+    temp: 'Con la quota del percorso serve a calcolare la densità dell’aria: con caldo e altitudine l’aria è meno densa e, a pari watt, si va un po’ più veloci.'
+};
+// Nome del parametro con link alla fonte, come in Bonvi Cycling Tools
+const RS_LINK = {
+    cda: 'https://www.mdpi.com/2076-3417/10/23/8635',
+    crr: 'https://www.bicyclerollingresistance.com/road-bike-reviews/compare',
+    loss: 'https://www.cyclingabout.com/how-much-does-a-dirty-bicycle-chain-slow-you-down/'
+};
+const rsNome = (k, t) => RS_LINK[k] ? `<a href="${RS_LINK[k]}" target="_blank" rel="noopener">${t}</a>` : t;
+const rsI = k => `<button type="button" class="rs-i" data-i="${k}" title="Cos’è?">i</button>`;
+function rsInfo(b) {
+    const box = $(b.closest('.rs-bar').id + '-info'), k = b.dataset.i;
+    box.hidden = !box.hidden && box.dataset.k === k;
+    box.dataset.k = k;
+    box.textContent = RS_INFO[k];
+}
 function rsFillParams() {
     const p = predictParams();
     $('rs-params').innerHTML = RS_FIELDS.map(([k, label, unit, min, max, step]) =>
-        `<label>${label} <input type="number" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${p[k]}"> ${unit}</label>`).join('')
+        `<label>${rsNome(k, label)} <input type="number" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${p[k]}"> ${unit}${rsI(k)}</label>`).join('')
         + '<button type="button">Valori iniziali</button>';
 }
 rsFillParams();
@@ -404,6 +497,7 @@ $('rs-det').onclick = e => {
     if (e.target.tagName === 'BUTTON') { RS.det = {}; rsRedetect(); }
 };
 $('rs-params').onclick = e => {
+    if (e.target.dataset.i) return rsInfo(e.target);
     if (e.target.tagName !== 'BUTTON') return;
     RS_FIELDS.forEach(([k]) => delete _predictSaved[k]);
     predictSave(); rsFillParams(); rsRender();

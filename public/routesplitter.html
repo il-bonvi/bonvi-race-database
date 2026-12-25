@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RouteSplitter</title>
+<script src="brd-en.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://d3js.org/d3.v7.min.js"></script>
@@ -20,7 +21,25 @@ window.asset = function (f) { return 'viewer/' + f + (v ? '?v=' + encodeURICompo
 <div class="container">
   <div id="load-error" class="load-error" style="display:none"></div>
   <div id="data-content">
-    <p><a class="rs-back" href="#" onclick="if(history.length>1)history.back();else location.href='gara.html'+location.search;return false"><span aria-hidden="true">←</span> Torna al percorso</a></p>
+    <p><a class="rs-back" id="rs-back" href="./"><span aria-hidden="true">←</span> Torna al percorso</a></p>
+<script>
+// Torna sempre alla pagina del percorso. Se è la pagina precedente si usa la cronologia, così resta com'era.
+(function () {
+    var a = document.getElementById('rs-back'), slug = new URLSearchParams(location.search).get('gara');
+    if (!slug) return;
+    a.href = 'gare/' + encodeURIComponent(slug) + '/';
+    a.onclick = function (e) {
+        var daPercorso = false;
+        try {
+            var ref = new URL(document.referrer);
+            daPercorso = ref.origin === location.origin && (ref.searchParams.get('gara') === slug || decodeURIComponent(ref.pathname).endsWith('/gare/' + slug + '/'));
+        } catch (err) {}
+        if (!daPercorso || history.length < 2 || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        history.back();
+    };
+})();
+</script>
     <p class="rs-howto"><span><b>1</b>Imposta la media totale</span><span><b>2</b>Inserisci i W/kg per le salite</span><span><b>3</b>Aggiusta i tratti sul profilo</span><a href="come-usare-routesplitter/" target="_blank" rel="noopener">Guida completa →</a></p>
     <div id="rs-summary" class="rs-summary"></div>
     <div class="rs-bar">
@@ -33,7 +52,8 @@ window.asset = function (f) { return 'viewer/' + f + (v ? '?v=' + encodeURICompo
     <div id="rs-settings" hidden>
       <h2 class="rs-h">Calcolo dei tempi</h2>
       <div id="rs-params" class="rs-bar"></div>
-      <h2 class="rs-h">Rilevamento salite <a href="come-rilevate-salite/" target="_blank" rel="noopener">come funziona →</a></h2>
+      <p class="rs-h-note rs-exp" id="rs-params-info" hidden></p>
+      <h2 class="rs-h">Rilevamento salite <a href="come-rilevate-salite/" target="_blank" rel="noopener">come vengono rilevate le salite →</a></h2>
       <div id="rs-det" class="rs-bar"></div>
       <p class="rs-h-note">Valgono solo per questa gara in RouteSplitter. Cambiandoli le salite vengono ricalcolate e gli estremi spostati a mano si perdono.</p>
     </div>
