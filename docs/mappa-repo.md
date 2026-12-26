@@ -8,6 +8,9 @@ Sito Astro su GitHub Pages + generatori Python con GUI (tkinter) per il database
 - `public/` gara.html (guscio ~270 righe: **importante, non rimuovere**; logica e stile in `public/viewer/`), `public/viewer/` (core-*.js + core.css condivisi con la repo standalone dell'index.html; gara.js + gara.css solo BRD), gare-index.json
 - `.github/workflows/deploy.yml`, `info/`, `changelogs/` + `.git` (gestiti dall'utente)
 
+## Licenze
+Codice AGPL, nome e logo riservati, nessuna licenza sui dati gara (scelta): `README.md`, sezione "Licenze e crediti" di `progetto.astro` (importa `docs/THIRD-PARTY.md`) e risposta in `faq.astro` vanno tenuti allineati. Nuove librerie/font/servizi → aggiungerli a docs/THIRD-PARTY.md.
+
 ## Comandi
 `npm run dev|build|preview` · `python generator/gestisci_gare.py` · `python generator/genera_report.py [file.gpx]`
 
@@ -38,7 +41,8 @@ Tool per modificare le salite di una gara, salvarle e dare loro un nome (anche p
 
 ## Da fare (in coda)
 - Inglese: pagina gara e RouteSplitter fatti (`public/brd-en.js`: dizionario applicato al testo a schermo, i core restano invariati; ogni nuovo testo italiano va aggiunto lì). Guide `come-rilevate-salite` e `come-usare-routesplitter`: testi doppi `lang="it"`/`lang="en"` (stringhe JS con `TX()`), vanno modificati insieme
-- Copiare nella repo standalone il nuovo stile Street View di core.css
+- Copiare nella repo standalone core.css (nuovo stile Street View), core-streetview.js (credito Esri) e core-map.js
+- Chiave API Esri per le foto aeree (in core-streetview.js)
 
 ## Sync
 `src/lib/gare.js` ↔ `generator/race_utils.py`: paesi/bandiere e prove (prova_nome/prova_sigla). Se ne modifichi uno, controlla l'altro.

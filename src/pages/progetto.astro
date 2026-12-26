@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import LangSwitcher from '../components/LangSwitcher.astro';
 import Sidebar from '../components/Sidebar.astro';
+import terzeParti from '../../docs/THIRD-PARTY.md?raw';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
@@ -45,8 +46,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
           </div>
           <div class="feature-card">
             <div class="feature-icon">△</div>
-            <div class="feature-title" data-i18n="f2_title">Profilo altimetrico 3D</div>
-            <p class="feature-desc" data-i18n="f2_desc">Il grafico dell'altitudine con rendering tridimensionale e gradiente colorato in base alla pendenza.</p>
+            <div class="feature-title" data-i18n="f2_title">Profilo altimetrico</div>
+            <p class="feature-desc" data-i18n="f2_desc">Il grafico dell'altitudine, colorato in base alla pendenza.</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon">⊘</div>
@@ -60,7 +61,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
           </div>
         </div>
         <div class="example-note" data-i18n="example_note">
-          ↑ Mappa · Profilo 3D · Salite rilevate · Street View — tutto da un singolo file GPX
+          ↑ Mappa · Profilo · Salite rilevate · Street View — tutto da un singolo file GPX
         </div>
       </section>
 
@@ -78,6 +79,18 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
             <span data-i18n="kofi_btn">Offrimi un caffè su Ko-fi</span>
           </a>
         </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title" data-i18n="lic_title">Licenze e crediti</h2>
+        <p data-i18n="lic_code">Codice: © 2026 Andrea Bonvicin, licenza GNU AGPL v3 o successiva.</p>
+        <p data-i18n="lic_brand">Nome e logo: «BRD», «Bonvi», «Race Database by Bonvi», «RouteSplitter», «RouteSplitter PRO» e il logo BRD sono di Andrea Bonvicin, tutti i diritti riservati. Sono esclusi dalla licenza del codice. RouteSplitter PRO è un prodotto separato e proprietario.</p>
+        <p data-i18n="lic_maps">Mappe e località: © OpenStreetMap contributors (ODbL), anche tramite Nominatim; mappa scura OpenFreeMap, © OpenMapTiles; foto aeree Powered by Esri (Esri, Vantor, Earthstar Geographics, GIS User Community). Google Street View è un servizio di Google.</p>
+        <p data-i18n="lic_nonaff">Sito indipendente, non affiliato a UCI, FCI o agli organizzatori. Nomi di gare, marchi e maglie appartengono ai rispettivi titolari.</p>
+        <details class="lic-details">
+          <summary data-i18n="lic_third">Software, font e icone di terze parti</summary>
+          <pre>{terzeParti}</pre>
+        </details>
       </section>
 
       <section class="section section-cta">
@@ -121,16 +134,22 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       what_title: 'What you find here',
       f1_title: 'Interactive map',
       f1_desc: 'The GPX track drawn on the map with start and finish marked. Zoomable and explorable.',
-      f2_title: '3D elevation profile',
-      f2_desc: 'The altitude chart with three-dimensional rendering and a colour gradient based on gradient.',
+      f2_title: 'Elevation profile',
+      f2_desc: 'The altitude chart, coloured by gradient.',
       f3_title: 'Detected climbs',
       f3_desc: 'Every significant climb is automatically detected from the GPX and classified by difficulty, length and average gradient.',
       f4_title: 'Street View',
       f4_desc: 'Google Street View available for any point along the route. Click the map to virtually explore the track before you get there.',
-      example_note: '↑ Map · 3D profile · Detected climbs · Street View — all from a single GPX file',
+      example_note: '↑ Map · Elevation profile · Detected climbs · Street View — all from a single GPX file',
       support_title: 'Support the project',
       support_p1: 'This archive is free, ad-free and maintained in my spare time. Adding races, maintaining the server, improving the visualiser — everything has a cost. If you find it useful and want to contribute, you can buy me a coffee on Ko-fi. It\'s not required, but it\'s always appreciated.',
       support_p2: 'In the future, with a bit of support, it would be great to integrate Street View directly into the page — without opening a new tab — using the official Google APIs. For now you can use Street View from any point on the map by right-clicking, but that\'s one of the goals.',
+      lic_title: "Licences and credits",
+      lic_third: "Third-party software, fonts and icons",
+      lic_code: "Code: © 2026 Andrea Bonvicin, GNU AGPL v3 or later.",
+      lic_brand: "Name and logo: “BRD”, “Bonvi”, “Race Database by Bonvi”, “RouteSplitter”, “RouteSplitter PRO” and the BRD logo belong to Andrea Bonvicin, all rights reserved. They are excluded from the code licence. RouteSplitter PRO is a separate, proprietary product.",
+      lic_maps: "Maps and place names: © OpenStreetMap contributors (ODbL), also via Nominatim; dark map by OpenFreeMap, © OpenMapTiles; aerial imagery Powered by Esri (Esri, Vantor, Earthstar Geographics, GIS User Community). Google Street View is a Google service.",
+      lic_nonaff: "Independent site, not affiliated with UCI, FCI or race organisers. Race names, trademarks and jerseys belong to their respective owners.",
       kofi_btn: 'Support',
       cta_explore: 'Explore the database →',
       cta_contact: 'Contact me',
@@ -214,6 +233,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   .kofi-btn:hover { background: #e54c49; border-color: #e54c49; }
 
   .kofi-icon { font-size: 1rem; }
+
+  .lic-details summary { cursor: pointer; font-size: 0.85rem; color: var(--text2); }
+  .lic-details pre { margin-top: 0.75rem; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 0.68rem; line-height: 1.5; color: var(--text2); background: var(--bg2); border: 1px solid var(--border); border-radius: 4px; padding: 0.75rem; }
 
   footer { grid-column: 1 / -1; grid-row: 2; text-align: center; padding: 1rem 1.25rem; background: var(--bg2); color: var(--text2); font-size: 0.8rem; border-top: 1px solid var(--border); flex-shrink: 0; }
 

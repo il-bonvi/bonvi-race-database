@@ -180,7 +180,7 @@
                 svMiniMap = L.map('sv-minimap', { zoomControl: true, attributionControl: true });
                 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
                     maxZoom: 19,
-                    attribution: 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Source: Esri, Maxar, Earthstar Geographics'
+                    attribution: 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Powered by Esri. Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community'
                 }).addTo(svMiniMap);
 
                 const latlngs = routeData.points.map(p => [p.lat, p.lon]);

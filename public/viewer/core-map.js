@@ -104,7 +104,7 @@
             
                         initSVPanel(); // wire up contextmenu + mobile touch
 
-            // ── Chart altimetrico D3 puro (no leaflet-elevation) ──
+            // ── Chart altimetrico D3 puro ──
             buildElevationChart();
             
             // Detect climbs
