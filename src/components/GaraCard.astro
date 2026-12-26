@@ -1,4 +1,5 @@
 ---
+import MiniProfilo from './MiniProfilo.astro';
 import { formatData, formatDistanza, formatDislivello, categoriaColor, disciplinaIcon, formatCategoria, getRaceColorForBorder, WT_COLOR, CATEGORIA_COLORS, campionatoTheme, countryFlagCode, campionatoFlagOpacity, isNatChamp, NAT_LABEL, dateRange, formatDateRange } from '../lib/gare.js';
 const { gara } = Astro.props;
 const isCorsaATappe = gara.tipo === 'corsa_a_tappe';
@@ -107,9 +108,13 @@ const genereColor = gara.genere === 'Femminile'
   </div>
 
   <span class="card-cta">{isCampionato ? 'Vedi prove →' : (isCorsaATappe ? 'Vedi tappe →' : 'Apri percorso →')}</span>
+  {!isContenitore && <MiniProfilo slug={gara.slug} class="card-profilo" />}
 </a>
 
 <style>
+  /* mini profilo: il bordo inferiore della card fa da base */
+  :global(.card-profilo) { position: absolute; right: 1rem; bottom: 0; width: 56%; height: 40px; pointer-events: none; }
+
   .card {
     display: flex; flex-direction: column; gap: 0.5rem;
     background: var(--surface);

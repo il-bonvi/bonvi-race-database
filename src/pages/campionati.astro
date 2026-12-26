@@ -1,4 +1,5 @@
 ---
+import MiniProfilo from '../components/MiniProfilo.astro';
 // campionati.astro — Recap dei campionati (Mondiali / Europei / NAT Champ)
 //
 // Non è la schermata di default del sito: si raggiunge dal link "Campionati" nella sidebar
@@ -260,6 +261,7 @@ const europei  = contenitori('Europeo');
                             <span class="prova-title">{p.titolo}</span>
                             <span class="prova-meta">{p.luogo}</span>
                           </span>
+                          <span class="prova-profilo"><MiniProfilo slug={p.slug} /></span>
                           <span class="prova-cats">
                             {p.categoria.map((c: string) => (
                               <span class="prova-cat" data-cat={c}>{formatCategoria(c, p.genere)}</span>
@@ -570,7 +572,7 @@ const europei  = contenitori('Europeo');
   .tot-v .u { font-size: 0.5em; font-weight: 500; color: var(--text2); margin-left: 0.25rem; }
 
   /* Prove: tabella raggruppata per giorno */
-  .prova-link { display: grid; grid-template-columns: 4px minmax(0, 1fr) 8.5rem 7rem 7.5rem 7.5rem; column-gap: 0.9rem; align-items: center; }
+  .prova-link { display: grid; grid-template-columns: 4px minmax(0, 1fr) minmax(0, 11rem) 8.5rem 7rem 7.5rem 7.5rem; column-gap: 0.9rem; align-items: center; }
 
   .day-head { display: flex; align-items: baseline; gap: 0.7rem; flex-wrap: wrap; padding: 0.2rem 0 0.4rem; margin-top: 1.1rem; }
 
@@ -598,6 +600,8 @@ const europei  = contenitori('Europeo');
     z-index: -1;
   }
 
+  .prova-profilo { display: block; height: 36px; }
+  .prova-profilo img { display: block; width: 100%; height: 100%; }
   .prova-bar { align-self: stretch; background: var(--c); }
 
   .prova-bar--dash { background: repeating-linear-gradient(180deg, var(--c) 0 6px, transparent 6px 10px); }
@@ -650,7 +654,8 @@ const europei  = contenitori('Europeo');
     .ed-tot { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; }
     .tot-v { font-size: 1.35rem; }
     .prova-link { grid-template-columns: 4px minmax(0, 1fr) 5.5rem; column-gap: 0.7rem; row-gap: 0.25rem; padding-right: 0.7rem; }
-    .prova-bar { grid-row: 1 / span 2; }
+    .prova-bar { grid-row: 1 / span 3; }
+    .prova-profilo { grid-column: 2 / span 2; grid-row: 3; }
     .prova-main { grid-column: 2; grid-row: 1; }
     .prova-cats { grid-column: 2; grid-row: 2; }
     .prova-disc { display: none; }

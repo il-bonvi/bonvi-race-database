@@ -8,6 +8,9 @@ Sito Astro su GitHub Pages + generatori Python con GUI (tkinter) per il database
 - `public/` gara.html (guscio ~270 righe: **importante, non rimuovere**; logica e stile in `public/viewer/`), `public/viewer/` (core-*.js + core.css condivisi con la repo standalone dell'index.html; gara.js + gara.css solo BRD), gare-index.json
 - `.github/workflows/deploy.yml`, `info/`, `changelogs/` + `.git` (gestiti dall'utente)
 
+## Mini profili
+`src/lib/profilo.js` genera in build `/profilo/<slug>.svg` (route `pages/profilo/[slug].svg.js`, componente `MiniProfilo.astro`): card gare singole, tappe, prove di campionato, righe nazionali. Colori e smoothing da `viewer/core-data.js`.
+
 ## Licenze
 Codice AGPL, nome e logo riservati, nessuna licenza sui dati gara (scelta): `README.md`, sezione "Licenze e crediti" di `progetto.astro` (importa `docs/THIRD-PARTY.md`) e risposta in `faq.astro` vanno tenuti allineati. Nuove librerie/font/servizi → aggiungerli a docs/THIRD-PARTY.md.
 

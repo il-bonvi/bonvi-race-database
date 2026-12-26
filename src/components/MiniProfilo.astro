@@ -1,0 +1,6 @@
+---
+import { profili } from '../lib/profilo.js';
+const { slug, class: cls } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+{profili.has(slug) && <img class={cls} src={`${base}/profilo/${slug}.svg`} alt="" loading="lazy" decoding="async" />}
