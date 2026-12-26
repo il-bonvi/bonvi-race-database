@@ -152,7 +152,7 @@
                 const g = window._elevG;
                 const cx = xS(point.dist / 1000);
                 const cy = yS(point.ele);
-                const H = window._elevMargin ? (290 - window._elevMargin.top - window._elevMargin.bottom) : 235;
+                const H = window._elevMargin ? (252 - window._elevMargin.top - window._elevMargin.bottom) : 220;
                 g.selectAll('.sv-elev-line, .sv-elev-dot, .sv-elev-label').remove();
                 g.append('line').attr('class', 'sv-elev-line')
                     .attr('x1', cx).attr('x2', cx).attr('y1', 0).attr('y2', H)

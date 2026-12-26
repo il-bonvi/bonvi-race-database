@@ -32,9 +32,9 @@
 
             const totalW = elevationViewWidth(container);
             window._elevW = totalW;
-            container.style.aspectRatio = `${totalW} / 290`;
-            const totalH = 290;
-            const margin = { top: 20, right: 30, bottom: 50, left: 60 };
+            container.style.aspectRatio = `${totalW} / 252`;
+            const totalH = 252;
+            const margin = { top: 8, right: 30, bottom: 24, left: 60 };
             const W = totalW - margin.left - margin.right;
             const H = totalH - margin.top - margin.bottom;
 

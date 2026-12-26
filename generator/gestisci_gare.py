@@ -32,6 +32,7 @@ import tkinter as tk
 from tkinter import messagebox
 from pathlib import Path
 
+from controlla_dati import controlla, riassunto
 from race_utils import (
     CATEGORIE,
     GENERI,
@@ -3821,7 +3822,15 @@ GPX FILE:     {gpx_info}"""
         self._preview_proc = None
 
     def push_changes(self):
-        """Esegue git push automatico"""
+        """Controlla i dati, poi esegue git push automatico"""
+        errori, avvisi = controlla(ARCHIVIO_DIR)
+        if errori or avvisi:
+            print(riassunto(errori, avvisi))
+            domanda = (f"{len(errori)} errori, {len(avvisi)} avvisi\n\n"
+                       f"{riassunto(errori, avvisi, 15)}\n\nFare comunque il push?")
+            if not messagebox.askyesno("Controllo dati", domanda, default='no' if errori else 'yes',
+                                       icon='warning'):
+                return
         success, msg = git_push_changes()
         if success:
             messagebox.showinfo("Git Push", msg)
