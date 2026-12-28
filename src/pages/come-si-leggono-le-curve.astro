@@ -1,0 +1,178 @@
+---
+import Base from '../layouts/Base.astro';
+import Sidebar from '../components/Sidebar.astro';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<Base title="Come si leggono le curve — Race Database by Bonvi" description="Cosa indicano il grado da 1 a 5, il raggio e l’angolo delle curve mostrate sul percorso, e quali sono i limiti del calcolo.">
+<div class="page-layout">
+
+  <Sidebar current="faq" />
+
+  <main class="main">
+
+    <div class="mobile-topbar">
+      <button class="mobile-menu-btn" id="menu-btn" aria-label="Apri menu">☰</button>
+    </div>
+
+    <div class="page-content">
+
+      <header class="page-header">
+        <a href={`${base}/faq`} class="back-link">← FAQ</a>
+        <div class="page-tag"><span lang="it">Approfondimento</span><span lang="en">In depth</span></div>
+<h1 lang="it" class="page-title">Come si leggono le curve</h1>
+<h1 lang="en" class="page-title">How to read the corners</h1>
+<p lang="it" class="page-lead">Sul percorso di una gara il pulsante <b>Curve</b> segna le svolte su mappa e altimetria. Ecco cosa vogliono dire i numeri.</p>
+<p lang="en" class="page-lead">On a race route the <b>Curve</b> button marks the corners on the map and the elevation profile. Here is what the numbers mean.</p>
+      </header>
+
+<section class="card">
+<h2 lang="it"><span class="n">1</span>Il grado</h2>
+<h2 lang="en"><span class="n">1</span>The grade</h2>
+<p lang="it">Ogni curva ha un numero da <b>1 a 5</b> che ne riassume la forma. <b>Più il numero è basso, più la curva è impegnativa</b>, come nelle note del rally.</p>
+<p lang="en">Every corner gets a number from <b>1 to 5</b> summing up its shape. <b>The lower the number, the more demanding the corner</b>, as in rally pace notes.</p>
+<ul class="scala">
+<li><span class="g g1">1</span><span lang="it">strettissima</span><span lang="en">very tight</span></li>
+<li><span class="g g2">2</span><span lang="it">stretta</span><span lang="en">tight</span></li>
+<li><span class="g g3">3</span><span lang="it">media</span><span lang="en">medium</span></li>
+<li><span class="g g4">4</span><span lang="it">aperta</span><span lang="en">open</span></li>
+<li><span class="g g5">5</span><span lang="it">larga</span><span lang="en">wide</span></li>
+</ul>
+</section>
+
+<section class="card">
+<h2 lang="it"><span class="n">2</span>Raggio e angolo</h2>
+<h2 lang="en"><span class="n">2</span>Radius and angle</h2>
+<p lang="it">Il <b>raggio</b> dice quanto è stretta la curva: è il raggio del cerchio che la segue nel punto più chiuso. L’<b>angolo</b> dice di quanto cambia direzione la strada. Servono entrambi: un raggio piccolo con pochi gradi è una piega veloce da raddrizzare, lo stesso raggio a 120° obbliga a frenare.</p>
+<p lang="en">The <b>radius</b> says how tight the corner is: it is the radius of the circle that follows it at its sharpest point. The <b>angle</b> says how much the road changes direction. Both matter: a small radius over a few degrees is a quick kink you can straighten, the same radius through 120° forces you to brake.</p>
+<table lang="it" class="matrice">
+<tr><th>Raggio \ Angolo</th><th>meno di 45°</th><th>45–90°</th><th>oltre 90°</th></tr>
+<tr><th>&lt;&nbsp;25&nbsp;m</th><td><span class="g g3">3</span></td><td><span class="g g2">2</span></td><td><span class="g g1">1</span></td></tr>
+<tr><th>25–60&nbsp;m</th><td><span class="g g4">4</span></td><td><span class="g g3">3</span></td><td><span class="g g2">2</span></td></tr>
+<tr><th>&gt;&nbsp;60&nbsp;m</th><td><span class="g g5">5</span></td><td><span class="g g4">4</span></td><td><span class="g g4">4</span></td></tr>
+</table>
+<table lang="en" class="matrice">
+<tr><th>Radius \ Angle</th><th>under 45°</th><th>45–90°</th><th>over 90°</th></tr>
+<tr><th>&lt;&nbsp;25&nbsp;m</th><td><span class="g g3">3</span></td><td><span class="g g2">2</span></td><td><span class="g g1">1</span></td></tr>
+<tr><th>25–60&nbsp;m</th><td><span class="g g4">4</span></td><td><span class="g g3">3</span></td><td><span class="g g2">2</span></td></tr>
+<tr><th>&gt;&nbsp;60&nbsp;m</th><td><span class="g g5">5</span></td><td><span class="g g4">4</span></td><td><span class="g g4">4</span></td></tr>
+</table>
+<p lang="it">Si chiama <b>tornante</b> una curva con raggio sotto i 25&nbsp;m e almeno 135°.</p>
+<p lang="en">A <b>hairpin</b> is a corner with a radius under 25&nbsp;m and at least 135°.</p>
+</section>
+
+<section class="card">
+<h2 lang="it"><span class="n">3</span>Come vengono trovate</h2>
+<h2 lang="en"><span class="n">3</span>How they are found</h2>
+<p lang="it">Le curve sono calcolate dalla traccia GPS: si cercano i punti in cui la direzione cambia più in fretta. Compaiono quelle che girano di almeno 25°; le curve molto ampie, di solito non sono segnate. Nei circuiti la stessa curva ha lo stesso numero a ogni giro.</p>
+<p lang="en">Corners are computed from the GPS track by looking for the points where the direction changes fastest. Those turning at least 25° are shown; very wide bends, are usually not marked. On circuits the same corner keeps the same number on every lap.</p>
+</section>
+
+<section class="card">
+<h2 lang="it"><span class="n">4</span>Cosa il grado non dice</h2>
+<h2 lang="en"><span class="n">4</span>What the grade does not tell you</h2>
+<p lang="it">Il grado descrive la <b>geometria</b>, non la velocità: non considera la discesa in arrivo, la larghezza della strada, l’asfalto, la pioggia o il gruppo.</p>
+<p lang="en">The grade describes <b>geometry</b>, not speed: it ignores a downhill approach, road width, surface, rain or the bunch.</p>
+<p lang="it">Raggio e angolo sono <b>indicativi</b>: dipendono da quanto è preciso il GPX. Rotonde e incroci disegnati con pochi punti possono risultare diversi dal vero.</p>
+<p lang="en">Radius and angle are <b>indicative</b>: they depend on how accurate the GPX is. Roundabouts and junctions drawn with few points may differ from reality.</p>
+</section>
+
+      <div class="faq-cta">
+<p lang="it">Una curva non torna su una gara?</p>
+<p lang="en">A corner looks wrong on a race?</p>
+        <a href={`${base}/contattami`} class="cta-btn"><span lang="it">Contattami →</span><span lang="en">Contact me →</span></a>
+      </div>
+
+    </div>
+  </main>
+
+  <footer>
+    <a href="https://linktr.ee/bonvicin.coaching" target="_blank">
+      &copy; 2026 Andrea Bonvicin — BRD Race Database — <span lang="it">Licenza AGPL v3</span><span lang="en">AGPL v3 License</span>
+    </a>
+  </footer>
+
+</div>
+</Base>
+
+<!-- Drawer mobile (stesso comportamento delle altre pagine) -->
+<script>
+  const menuBtn = document.getElementById('menu-btn') as HTMLElement;
+  const overlay = document.getElementById('sidebar-overlay') as HTMLElement;
+  const sidebar = document.getElementById('sidebar') as HTMLElement;
+
+  function openDrawer() { sidebar.classList.add('open'); overlay.classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function closeDrawer() { sidebar.classList.remove('open'); overlay.classList.remove('open'); document.body.style.overflow = ''; }
+
+  menuBtn?.addEventListener('click', openDrawer);
+  overlay?.addEventListener('click', closeDrawer);
+  document.querySelectorAll('.nav-link').forEach(btn => btn.addEventListener('click', closeDrawer));
+</script>
+
+<style is:global>
+  /* ── Layout pagina (stesso schema di faq.astro, ma colonna più larga per i grafici) ── */
+  .page-layout { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: 1fr auto; min-height: 100vh; }
+
+  .mobile-topbar { display: none; }
+
+  .mobile-menu-btn { background: none; border: 1px solid var(--border); border-radius: 3px; cursor: pointer; padding: 0.4rem 0.65rem; font-size: 1.1rem; color: var(--text); line-height: 1; transition: border-color 0.15s; }
+
+  .mobile-menu-btn:hover { border-color: var(--text2); }
+
+  .main { padding: 3rem 3.5rem; max-width: 960px; min-width: 0; }
+
+  .page-content { display: flex; flex-direction: column; gap: 2.5rem; }
+
+  .page-header { border-bottom: 1px solid var(--border); padding-bottom: 2rem; }
+
+  .back-link { display: inline-block; font-family: var(--font-mono); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text2); margin-bottom: 1.25rem; transition: color 0.15s; }
+
+  .back-link:hover { color: var(--accent); }
+
+  .page-tag { font-family: var(--font-mono); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--accent); margin-bottom: 0.75rem; }
+
+  .page-title { font-family: var(--font-display); font-size: 2.8rem; font-weight: 800; letter-spacing: 0.01em; line-height: 1; margin-bottom: 1rem; color: var(--text); }
+
+  .page-lead { font-size: 1.05rem; color: var(--text2); line-height: 1.6; max-width: 680px; }
+
+  .page-lead b { color: var(--text); font-weight: 500; }
+
+  .faq-cta { display: flex; align-items: center; gap: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); flex-wrap: wrap; }
+
+  .faq-cta p { font-size: 0.88rem; color: var(--text2); }
+
+  .cta-btn { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.75rem 1.25rem; border-radius: 3px; text-decoration: none; background: var(--text); color: var(--bg); border: 1px solid var(--text); transition: all 0.15s; display: inline-block; }
+
+  .cta-btn:hover { background: var(--accent); border-color: var(--accent); }
+
+  footer { grid-column: 1 / -1; grid-row: 2; text-align: center; padding: 1rem 1.25rem; background: var(--bg2); color: var(--text2); font-size: 0.8rem; border-top: 1px solid var(--border); flex-shrink: 0; }
+
+  footer a { color: var(--text2); text-decoration: none; font-weight: 500; transition: color 0.2s; }
+
+  footer a:hover { color: var(--accent); }
+
+  @media (max-width: 768px) {
+    .page-layout { grid-template-columns: 1fr; }
+    .mobile-topbar { display: flex; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); background: var(--bg); position: sticky; top: 0; z-index: 10; margin-bottom: 1.5rem; }
+    .main { padding: 0 1rem calc(1.5rem + env(safe-area-inset-bottom, 0.5rem)); }
+    .page-title { font-size: 2rem; }
+  }
+
+  /* Schede e gradi */
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 4px; box-shadow: inset 3px 0 0 #6d28d9; padding: 1.4rem 1.5rem; }
+  .card h2 { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; margin-bottom: 0.6rem; }
+  .card p { margin: 0.55rem 0; font-size: 0.92rem; line-height: 1.7; color: var(--text2); }
+  .card p b { color: var(--text); font-weight: 500; }
+  .card .n { display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; border-radius: 2px; background: #6d28d9; color: #fff; font-family: var(--font-mono); font-size: 0.8rem; margin-right: 0.75rem; }
+  .g { display: inline-block; width: 26px; height: 26px; box-sizing: border-box; border: 2px solid; border-radius: 50%; line-height: 22px; text-align: center; font-size: 0.85rem; font-weight: 700; }
+  .g1 { background: #4c1d95; border-color: #4c1d95; color: #fff; }
+  .g2 { background: #6d28d9; border-color: #6d28d9; color: #fff; }
+  .g3 { background: #8b5cf6; border-color: #8b5cf6; color: #fff; }
+  .g4 { background: #c4b5fd; border-color: #c4b5fd; color: #2e1065; }
+  .g5 { background: #fff; border-color: #6d28d9; color: #5b21b6; }
+  .scala { list-style: none; display: flex; flex-wrap: wrap; gap: 0.6rem 1.4rem; margin-top: 0.8rem; }
+  .scala li { display: flex; align-items: center; gap: 0.45rem; font-size: 0.88rem; color: var(--text2); }
+  .matrice { width: 100%; border-collapse: collapse; margin: 0.9rem 0; font-size: 0.86rem; text-align: center; }
+  .matrice th, .matrice td { padding: 0.5rem 0.4rem; border: 1px solid var(--border2); color: var(--text2); }
+  .matrice th { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 400; }
+</style>

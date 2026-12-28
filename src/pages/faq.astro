@@ -147,6 +147,24 @@ const faqs_en = [
         <p class="page-lead" id="page-lead">Le domande che mi vengono fatte più spesso — se non trovi quello che cerchi, <a href={`${base}/contattami`}>scrivimi</a>.</p>
       </header>
 
+      <nav class="guide" aria-label="Guide">
+        <h2 class="guide-titolo"><span lang="it">Guide</span><span lang="en">Guides</span></h2>
+        <div class="guide-lista">
+          <a class="guida" href={`${base}/come-rilevate-salite`}>
+            <span class="guida-nome" lang="it">Salite</span><span class="guida-nome" lang="en">Climbs</span>
+            <span class="guida-testo" lang="it">Come vengono rilevate e classificate.</span><span class="guida-testo" lang="en">How they are detected and ranked.</span>
+          </a>
+          <a class="guida" href={`${base}/come-si-leggono-le-curve`}>
+            <span class="guida-nome" lang="it">Curve</span><span class="guida-nome" lang="en">Corners</span>
+            <span class="guida-testo" lang="it">Gradi, raggio e angolo sul percorso.</span><span class="guida-testo" lang="en">Grades, radius and angle on the route.</span>
+          </a>
+          <a class="guida" href={`${base}/come-usare-routesplitter`}>
+            <span class="guida-nome" lang="it">RouteSplitter</span><span class="guida-nome" lang="en">RouteSplitter</span>
+            <span class="guida-testo" lang="it">Come preparare settori e tempi.</span><span class="guida-testo" lang="en">How to set up sectors and timings.</span>
+          </a>
+        </div>
+      </nav>
+
       <div class="faq-list" id="faq-list-it">
         {faqs_it.map((item, i) => (
           <details class="faq-item" name="faq-it">
@@ -316,6 +334,12 @@ const faqs_en = [
 
   .faq-more:hover { border-bottom-color: var(--accent); }
 
+  .guide-titolo { font-family: var(--font-mono); font-size: 0.65rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); margin-bottom: 0.5rem; }
+  .guide-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; }
+  .guida { display: block; padding: 0.8rem 1rem; background: var(--bg2); border: 1px solid var(--border); border-top: 3px solid var(--text); border-radius: 2px; text-decoration: none; transition: border-color 0.2s, transform 0.2s; }
+  .guida:hover { border-top-color: var(--accent); transform: translateY(-2px); }
+  .guida-nome { display: block; font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; color: var(--text); }
+  .guida-testo { display: block; margin-top: 0.2rem; font-size: 0.8rem; line-height: 1.5; color: var(--text2); }
   .faq-cta { display: flex; align-items: center; gap: 1.25rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
 
   .faq-cta p { font-size: 0.88rem; color: var(--text2); }

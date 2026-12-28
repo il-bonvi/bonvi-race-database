@@ -2,6 +2,8 @@
 Controllo dei dati delle gare (sola lettura: non modifica nulla).
 
 Uso:  python generator/controlla_dati.py
+      python generator/controlla_dati.py --pulisci   (unica opzione che scrive:
+      toglie dai JSON i campi interni del modulo, _center_lat/_center_lon)
 Gira anche da solo quando si fa il push da gestisci_gare.py.
 
 ERRORI = qualcosa sul sito non funziona. AVVISI = da controllare.
@@ -110,6 +112,15 @@ def riassunto(errori: list, avvisi: list, massimo: int = 0) -> str:
 if __name__ == '__main__':
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(errors='replace')  # console Windows
+    if '--pulisci' in sys.argv:
+        import archivio
+        n = 0
+        for f in sorted(archivio.GARE_DIR.glob('*.json')):
+            d = archivio.leggi_gara(f.stem)
+            if d and any(k in d for k in archivio.CAMPI_INTERNI):
+                archivio._scrivi_gara(f.stem, {k: v for k, v in d.items() if k not in archivio.CAMPI_INTERNI})
+                n += 1
+        print(f"Puliti {n} file")
     errori, avvisi = controlla()
     if errori or avvisi:
         print(riassunto(errori, avvisi))

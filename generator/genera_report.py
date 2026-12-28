@@ -35,6 +35,8 @@ import logging
 from pathlib import Path
 from datetime import date, datetime
 
+import archivio
+from archivio import parse_numero
 from race_utils import (
     CATEGORIE,
     GENERI,
@@ -240,15 +242,6 @@ def ask_metadata(default_title: str, gpx_path_initial: Path, gpx_data: dict, luo
         e_dp.delete(0, tk.END)
         if raw_d: e_dp.insert(0, str(round(raw_d * g)))
 
-        # Aggiorna luogo tramite geocoding
-        lat = new_data.get("center_lat")
-        lon = new_data.get("center_lon")
-        if lat and lon:
-            luogo = reverse_geocode(lat, lon)
-            if luogo:
-                e_luogo.delete(0, tk.END)
-                e_luogo.insert(0, luogo)
-
         # Aggiorna titolo/slug solo se non modificati manualmente
         if not slug_manual.get():
             e_titolo.delete(0, tk.END)
@@ -320,6 +313,9 @@ def ask_metadata(default_title: str, gpx_path_initial: Path, gpx_data: dict, luo
     lbl("Genere *", 4);          cb_genere  = cmb(4, GENERI, default=GENERI.index("Femminile"))
     lbl("Categoria *", 5);       cb_cat     = cmb(5, CATEGORIE, default=CATEGORIE.index("Junior"))
     lbl("Disciplina *", 6);      cb_disc    = cmb(6, DISCIPLINE)
+
+    # Creato qui perché lo slug automatico lo legge subito
+    wt_var = tk.BooleanVar(value=False)
 
     # Auto-slug
     slug_manual = tk.BooleanVar(value=False)
@@ -405,6 +401,20 @@ def ask_metadata(default_title: str, gpx_path_initial: Path, gpx_data: dict, luo
     lbl2("Luogo / Regione", 1, 0, colspan=2)
     e_luogo = ent2(1, 0, val=luogo_iniziale, colspan=2)
 
+    def cerca_luogo():
+        """Il luogo si cerca solo premendo il pulsante."""
+        dati = parse_gpx(current_gpx[0])      # il GPX scelto in questo momento
+        lat, lon = dati.get("center_lat"), dati.get("center_lon")
+        luogo = reverse_geocode(lat, lon) if lat and lon else None
+        if luogo:
+            e_luogo.delete(0, tk.END)
+            e_luogo.insert(0, luogo)
+        else:
+            messagebox.showwarning("Luogo", "Nessun luogo trovato.", parent=root)
+
+    tk.Button(frame2, text="🔍", bg=BG, fg=FG, relief="flat", bd=0, cursor="hand2",
+              command=cerca_luogo).grid(row=3, column=2, sticky="w")
+
     lbl2("Velocità media prevista (km/h)", 2, 0, colspan=1)
     e_velocita = ent2(2, 0, val="40")
     
@@ -426,7 +436,6 @@ def ask_metadata(default_title: str, gpx_path_initial: Path, gpx_data: dict, luo
     suggest_velocity()  # Imposta il valore iniziale
 
     # Checkbox per WT (World Tour)
-    wt_var = tk.BooleanVar(value=False)
     wt_check = tk.Checkbutton(frame2, text="Corsa di categoria WT", variable=wt_var, 
                               bg=BG, fg=FG, font=("Helvetica", 10))
     wt_check.grid(row=3, column=0, sticky="w", padx=(0,8), pady=(4,0))
@@ -507,26 +516,32 @@ def ask_metadata(default_title: str, gpx_path_initial: Path, gpx_data: dict, luo
             errors.append("Data nel formato AAAA-MM-GG")
         elif not validate_date_string(e_data.get().strip()):
             errors.append("Data non valida (es. mese o giorno inesistente)")
+        if e_slug.get().strip() and not re.fullmatch(r"[A-Za-z0-9_-]+", e_slug.get().strip()):
+            errors.append("Slug: solo lettere, numeri, - e _")
         if errors:
             messagebox.showerror("Errore", "\n".join(errors), parent=root)
             return
 
-        def num_or_none(s):
-            try: return float(s.strip()) if s.strip() else None
-            except: return None
+        numeri = {}
+        for nome, campo in (("distanza_km", e_km), ("dislivello_m", e_dp), ("velocita_media_kmh", e_velocita)):
+            try:
+                numeri[nome] = parse_numero(campo.get())
+            except ValueError:
+                messagebox.showerror("Errore", f"Valore non numerico: {campo.get()}", parent=root)
+                return
 
         result.update({
-            "slug":         slugify(e_slug.get().strip()),
+            "slug":         e_slug.get().strip(),
             "titolo":       e_titolo.get().strip(),
             "race_series":  e_race_series.get().strip(),
             "data":         e_data.get().strip(),
             "genere":       cb_genere.get(),
-            "categoria":    cb_cat.get(),
+            "categoria":    [cb_cat.get()],
             "disciplina":   cb_disc.get(),
             "giri":         int(giri_var.get()),
-            "distanza_km":  num_or_none(e_km.get()),
-            "dislivello_m": num_or_none(e_dp.get()),
-            "velocita_media_kmh": num_or_none(e_velocita.get()),
+            "distanza_km":  numeri["distanza_km"],
+            "dislivello_m": numeri["dislivello_m"],
+            "velocita_media_kmh": numeri["velocita_media_kmh"],
             "luogo":        e_luogo.get().strip() or None,
             "wt":           wt_var.get(),
             "note":         e_note.get("1.0", tk.END).strip() or None,
@@ -609,20 +624,8 @@ def main():
     if gpx_data['dislivello_m']:
         print(f"  Dislivello rilevato: +{gpx_data['dislivello_m']} m")
 
-    # 2b. Geocoding luogo
-    luogo_auto = ""
-    lat = gpx_data.get("center_lat")
-    lon = gpx_data.get("center_lon")
-    if lat and lon:
-        print(f"[*] Geocoding ({lat:.4f}, {lon:.4f})...")
-        luogo_auto = reverse_geocode(lat, lon) or ""
-        if luogo_auto:
-            print(f"  Luogo rilevato: {luogo_auto}")
-        else:
-            print(f"  Geocoding non disponibile (offline?)")
-
     # 3. Dialog metadati
-    res = ask_metadata(gpx_path.stem, gpx_path, gpx_data, luogo_iniziale=luogo_auto)
+    res = ask_metadata(gpx_path.stem, gpx_path, gpx_data)
     if res is None:
         print("Annullato.")
         sys.exit(0)
@@ -637,17 +640,8 @@ def main():
     if gpx_data.get('gpx_points'):
         print(f"  {len(gpx_data['gpx_points'])} punti estratti")
 
-    # 4. Cartelle destinazione
-    out_json_dir = ARCHIVIO_DIR / "gare-sorgenti" / "dettagli"
-    out_json_dir.mkdir(parents=True, exist_ok=True)
-    out_gpx_dir  = ARCHIVIO_DIR / "gare-sorgenti" / "gpx"
-    out_gpx_dir.mkdir(parents=True, exist_ok=True)
-
-    json_path = out_json_dir / f"{slug}.json"
-
-
-    # 5. Avvisa se esiste già
-    if json_path.exists():
+    # 4. Avvisa se esiste già
+    if (archivio.GARE_DIR / f"{slug}.json").exists():
         import tkinter as tk
         from tkinter import messagebox
         root = tk.Tk(); root.withdraw(); root.attributes('-topmost', True)
@@ -658,38 +652,16 @@ def main():
             print("Operazione annullata.")
             sys.exit(0)
 
-    # 6. Separa gpx_points dai metadati
-    gpx_points = gpx_data.get('gpx_points')
-    # NON aggiungere gpx_points ai metadati: vanno nel file -gpx.json separato
-
-    # 7. Salva dettagli JSON (rimuovi None)
-    meta_clean = {k: v for k, v in meta.items() if v is not None and k != 'gpx_points'}
-    json_str = json.dumps(meta_clean, ensure_ascii=False, indent=2)
-    json_path.write_text(json_str, encoding='utf-8')
-    print(f"[OK] Dettagli  -> {json_path}")
-
-    # 7b. Salva GPX separato
-    if gpx_points:
-        gpx_file_data = {"slug": slug, "gpx_points": gpx_points}
-        gpx_str = json.dumps(gpx_file_data, ensure_ascii=False, indent=2)
-        gpx_path_out = out_gpx_dir / f"{slug}-gpx.json"
-        gpx_path_out.write_text(gpx_str, encoding='utf-8')
-        print(f"[OK] GPX       -> {gpx_path_out}")
-        # Mirror in public/
-        public_gpx_dir = ARCHIVIO_DIR / "public" / "gare-sorgenti" / "gpx"
-        public_gpx_dir.mkdir(parents=True, exist_ok=True)
-        (public_gpx_dir / f"{slug}-gpx.json").write_text(gpx_str, encoding='utf-8')
-        print(f"[OK] GPX       -> {public_gpx_dir / (slug + '-gpx.json')}")
-
-    # 7c. Mirror dettagli in public/gare-sorgenti/dettagli/ (servito dal browser per gara.html)
-    public_json_dir = ARCHIVIO_DIR / "public" / "gare-sorgenti" / "dettagli"
-    public_json_dir.mkdir(parents=True, exist_ok=True)
-    public_json_path = public_json_dir / f"{slug}.json"
-    public_json_path.write_text(json_str, encoding='utf-8')
-    print(f"[OK] Dettagli  -> {public_json_path}")
-
-    # Aggiorna l'indice per la navigazione tra serie
-    _update_index()
+    # 5. Salva (dettagli, GPX, copie in public/ e indice). Con un GPX di
+    #    riferimento non si scrive un tracciato proprio.
+    gpx_points = None if meta.get("gpx_reference") else gpx_data.get('gpx_points')
+    archivio.crea_cartelle()
+    if meta.get("gpx_reference"):
+        meta["gpx_reference"] = archivio.resolve_gpx_slug(meta["gpx_reference"]) or meta["gpx_reference"]
+    if not meta.get("wt"):
+        meta.pop("wt", None)
+    archivio.save_race(slug, dict(meta, gpx_points=gpx_points))
+    print(f"[OK] Salvata -> {archivio.GARE_DIR / (slug + '.json')}")
 
     print(f"\n[OK] Gara '{title}' aggiunta al database.")
     print("  Per pubblicare sul sito:")

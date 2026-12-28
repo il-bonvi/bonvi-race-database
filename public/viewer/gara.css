@@ -108,3 +108,85 @@ body.brd-disegno-attesa #elevation-chart g[clip-path] { visibility: hidden; }
     .top-controls-row .download-gpx-btn { padding-inline: 0.45rem; }
     .top-controls-row .speed-label, .top-controls-row .speed-unit, .top-controls-row .download-gpx-btn { letter-spacing: 0.03em; }
 }
+
+/* Scheda del finale: pulsanti nella riga dello smoothing (alti meno dello slider) */
+.finale-bar { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.finale-titolo { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.62rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+.finale-bar button { font: inherit; font-size: 0.68rem; line-height: 1; height: 20px; padding: 0 7px; background: #fff; border: 1px solid #16181d; border-radius: 2px; color: #16181d; cursor: pointer; }
+.finale-bar button[aria-pressed="true"] { background: #fc5200; border-color: #fc5200; color: #fff; }
+.finale-bar button:disabled { opacity: 0.35; cursor: default; }
+#finale-card { margin-bottom: 8px; box-sizing: border-box; overflow: hidden; background: #fff; border: 1px solid #e7e5df; border-top: 3px solid #16181d; padding: 0.6rem 0.75rem; }
+#finale-card[hidden] { display: none; }
+.finale-voci { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.finale-voce span { display: block; font-size: 0.7rem; color: #6b7280; }
+.finale-cento { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; margin-top: 0.6rem; text-align: center; }
+.finale-cento b { display: block; color: #fff; font-size: 0.75rem; padding: 0.25rem 0; }
+.finale-cento span { font-size: 0.62rem; color: #6b7280; }
+.finale-salita { margin: 0.6rem 0 0; font-size: 0.8rem; }
+@media (max-width: 600px) {
+    .finale-voci { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .finale-cento { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+.finale-marker { width: 18px; height: 18px; border-radius: 50%; background: #16181d; color: #fff; border: 2px solid #fff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
+@media (max-width: 600px) {
+    .finale-titolo { display: none; }
+    .finale-bar button { padding: 0 5px; }
+}
+@media (max-width: 600px) {
+    .smoothing-titolo { display: none; }
+    #smoothing-slider { width: 70px !important; }
+}
+/* «Curve» non è un finale: staccato dai pulsanti dei km */
+.finale-bar button[data-curve] { margin-left: 26px; position: relative; }
+.finale-bar button[data-curve]::before { content: ""; position: absolute; left: -14px; top: 1px; bottom: 1px; width: 1px; background: #c9c6bf; }
+@media (max-width: 600px) { .finale-bar button[data-curve] { margin-left: 13px; } .finale-bar button[data-curve]::before { left: -8px; } }
+/* Pulsante del menu, unito a «Curve» */
+.finale-bar button[data-curve] { border-radius: 2px 0 0 2px; }
+.finale-bar #curve-menu-apri { margin-left: -4px; padding: 0 5px; border-radius: 0 2px 2px 0; transition: background 0.2s, color 0.2s; }
+.finale-bar #curve-menu-apri[aria-expanded="true"] { background: #16181d; color: #fff; }
+.finale-bar button { transition: background 0.2s, color 0.2s, border-color 0.2s; }
+
+/* Sezione «Curve rilevate»: stesso aspetto delle salite */
+#curve-section { margin-bottom: 8px; box-sizing: border-box; overflow: hidden; }
+#curve-section[hidden] { display: none; }
+#curve-section .climbs-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
+.curve-aiuto { font-size: 0.75rem; color: #6b7280; white-space: nowrap; }
+.curve-aiuto:hover { color: #fc5200; }
+#curve-conta { color: #6b7280; font-weight: 400; }
+.curve-cols, .curve-riga { display: grid; grid-template-columns: 2.6rem 3rem repeat(4, minmax(0, 1fr)); column-gap: 0.75rem; align-items: center; }
+.curve-cols { padding: 0.4rem 0.9rem 0.3rem; border-bottom: 1px solid #16181d; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; color: #6b7280; }
+#curve-elenco { max-height: 430px; overflow-y: auto; }
+.curve-riga { position: relative; width: 100%; padding: 0.4rem 0.9rem; border: 0; border-bottom: 1px solid #e7e5df; background: none; color: #16181d; text-align: left; cursor: pointer; font-family: 'Barlow Condensed', 'Inter', sans-serif; font-weight: 600; font-size: 1.2rem; line-height: 1; font-variant-numeric: tabular-nums; transition: background 0.15s; }
+.curve-riga::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; background: var(--d); }
+.curve-riga:hover { background: #f5f3ff; }
+.curve-riga b { width: 26px; height: 26px; box-sizing: border-box; border: 2px solid; border-radius: 50%; line-height: 21px; text-align: center; font-size: 1rem; }
+.curve-riga i { font-style: normal; font-size: 0.62em; font-weight: 500; color: #7a7f87; margin-left: 3px; }
+#curve-menu-apri[aria-expanded="true"] { transform: none; }
+.finale-punto { transform-box: fill-box; transform-origin: center; }
+.finale-strato, .finale-marker { transition: opacity 0.2s; }
+.finale-strato.esce, .finale-marker.esce { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+    #curve-section:not([hidden]) .curve-riga { animation: finale-riga 0.3s ease-out backwards; animation-delay: calc(var(--i) * 25ms + 60ms); }
+    .finale-marker, .finale-punto { animation: finale-pop 0.3s cubic-bezier(.3,1.4,.5,1) backwards; }
+}
+@keyframes finale-riga { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes finale-pop { from { opacity: 0; transform: scale(0.3); } }
+@media (max-width: 600px) {
+    .finale-bar button[data-curve] { margin-left: 11px; }
+    .finale-bar button[data-curve]::before { left: -7px; }
+    .curve-cols, .curve-riga { grid-template-columns: 1.7rem 2.1rem repeat(4, minmax(0, 1fr)); column-gap: 0.25rem; }
+    .curve-riga { font-size: 1.05rem; }
+}
+.curve-riga > span:first-child { color: #fc5200; }
+.finale-marker.grande { width: 30px; height: 30px; line-height: 26px; font-size: 15px; border-color: #fc5200; box-shadow: 0 0 0 5px rgba(252,82,0,0.3); }
+/* Riquadro della curva in mappa */
+.finale-riquadro .leaflet-popup-content-wrapper { border: 1px solid #16181d; border-top-width: 3px; border-radius: 2px; }
+.finale-riquadro .leaflet-popup-content { margin: 8px 24px 8px 10px; font-size: 0.75rem; line-height: 1.5; color: #16181d; white-space: nowrap; }
+.finale-riquadro .testa { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.finale-riquadro b { width: 20px; height: 20px; box-sizing: border-box; border: 2px solid; border-radius: 50%; line-height: 16px; text-align: center; font-size: 0.7rem; }
+/* Schermi larghi: spazio ai lati delle liste, per scorrere la pagina */
+@media (min-width: 1100px) {
+    #curve-section, #climbs-section { margin-left: clamp(40px, 7vw, 150px); margin-right: clamp(40px, 7vw, 150px); }
+}
+/* Scheda e sezione curve hanno la loro transizione: via quella d'ingresso della pagina, che ripartiva a ogni apertura */
+#data-content > #curve-section, #data-content > #finale-card { animation: none; }

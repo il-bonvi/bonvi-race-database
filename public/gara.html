@@ -105,14 +105,21 @@
                 <div class="gradient-legend">
                     <div id="selection-stats" style="display:flex;gap:2rem;align-items:center;width:100%;font-size:0.8rem;justify-content:space-between;">
                         <div style="display:flex;gap:2rem;align-items:center;">
-                            <span style="color:#6b7280;font-size:0.75rem;" id="sel-label">Trascina sul grafico per selezionare una sezione</span>
+                            <span class="finale-bar" id="finale-bar">
+                                <span class="finale-titolo">Finale</span>
+                                <button type="button" data-km="10" aria-pressed="false">10 km</button>
+                                <button type="button" data-km="5" aria-pressed="false">5 km</button>
+                                <button type="button" data-km="1" aria-pressed="false">1 km</button>
+                                <button type="button" data-curve aria-pressed="false">Curve</button>
+                                <button type="button" id="curve-menu-apri" aria-expanded="false" aria-label="Elenco delle curve" title="Elenco delle curve">▾</button>
+                            </span>
                             <span id="sel-dist" style="display:none">📏 <strong id="sel-dist-val">--</strong></span>
                             <span id="sel-gain" style="display:none">↑ <strong id="sel-gain-val" style="color:#16a34a">--</strong></span>
                             <span id="sel-loss" style="display:none">↓ <strong id="sel-loss-val" style="color:#2563eb">--</strong></span>
                             <span id="sel-grade" style="display:none">⛰ <strong id="sel-grade-val">--</strong> media</span>
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;font-size:0.75rem;color:#6b7280;white-space:nowrap;">
-                            <span>Smoothing:</span>
+                            <span class="smoothing-titolo">Smoothing:</span>
                             <input type="range" id="smoothing-slider" min="0" max="12" value="5" step="1"
                                 style="width:90px;accent-color:#fc5200;"
                                 oninput="updateSmoothing(this.value)">
@@ -120,6 +127,18 @@
                         </div>
                     </div>
                 </div>
+            </div>
+
+            <!-- Scheda del finale (viewer/finale.js) -->
+            <div id="finale-card" class="no-decode" hidden></div>
+
+            <div class="climbs-section no-decode" id="curve-section" hidden>
+                <div class="climbs-header">
+                    <div class="climbs-title">Curve rilevate <span id="curve-conta"></span></div>
+                    <a class="curve-aiuto" href="come-si-leggono-le-curve/" target="_blank" rel="noopener">Come si leggono →</a>
+                </div>
+                <div class="curve-cols"><span>#</span><span>Grado</span><span>All’arrivo</span><span>Direzione</span><span>Raggio</span><span>Angolo</span></div>
+                <div id="curve-elenco"></div>
             </div>
 
             <!-- Climb Detail Chart -->
@@ -141,7 +160,7 @@
             <!-- Climbs Section -->
             <div class="climbs-section" id="climbs-section" style="display: none;">
                 <div class="climbs-header">
-                    <div class="climbs-title">⛰️ Salite Rilevate <span id="climbs-count" style="color: #6b7280; font-weight: 400; font-size: 0.9rem;"></span></div>
+                    <div class="climbs-title">Salite Rilevate <span id="climbs-count" style="color: #6b7280; font-weight: 400; font-size: 0.9rem;"></span></div>
                     <button class="climbs-params-btn" onclick="toggleClimbParams()" id="climbs-params-btn">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         Parametri
@@ -256,7 +275,7 @@
     <!-- Script: core-*.js (condivisi, uno per area) + gara (solo questa versione), in ordine -->
     <script>
         (function () {
-            ['core-state', 'core-data', 'core-stats', 'core-map', 'core-streetview', 'core-elevation', 'core-predict', 'core-climbs', 'gara'].forEach(function (f) {
+            ['core-state', 'core-data', 'core-stats', 'core-map', 'core-streetview', 'core-elevation', 'core-predict', 'core-climbs', 'gara', 'finale'].forEach(function (f) {
                 document.write('<script src="' + window.__viewerAsset(f + '.js') + '"><\/script>');
             });
         })();

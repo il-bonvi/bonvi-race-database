@@ -4,7 +4,7 @@
 // window.brdGira(elemento) anima tutto il testo di un elemento (es. risposta FAQ).
 (function () {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !window.IntersectionObserver) return;
-    var ESCLUSI = 'p,script,style,noscript,select,textarea,svg,pre,code,footer,.db-n,.leaflet-container';
+    var ESCLUSI = 'p,script,style,noscript,select,textarea,svg,pre,code,footer,.db-n,.leaflet-container,.no-decode';
     var MAIUSC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', MINUSC = 'abcdefghijklmnopqrstuvwxyz', CIFRE = '0123456789';
     var FRATELLI = '.bar-stage-link,.bar-route-link,.series-nav-link';
     var fratello = false;

@@ -17,7 +17,6 @@ Funzionalità:
   - Anteprima locale (npm run dev + apri browser)
 """
 
-import sys
 import json
 import re
 import logging
@@ -26,12 +25,19 @@ import shutil
 import subprocess
 import threading
 import webbrowser
-from datetime import datetime, date
+from datetime import date
 from tkinter import ttk, filedialog
 import tkinter as tk
 from tkinter import messagebox
 from pathlib import Path
 
+from archivio import (
+    ARCHIVIO_DIR, GARE_DIR, GPX_DIR, PUBLIC_GARE_DIR, PUBLIC_GPX_DIR,
+    PerGiro, crea_cartelle, parse_numero, slug_occupato,
+    get_all_race_series, load_all_races, resolve_gpx_slug, get_reference_info,
+    save_race, delete_race, rinomina_gara, save_stage_race, delete_stage_race,
+    elimina_tappa, git_push_changes, punto_arrivo,
+)
 from controlla_dati import controlla, riassunto
 from race_utils import (
     CATEGORIE,
@@ -48,7 +54,6 @@ from race_utils import (
     get_slug_suffix,
     parse_gpx,
     reverse_geocode,
-    update_gares_index as _update_gares_index_util,
     bump_date_year,
     validate_date_string,
 )
@@ -56,488 +61,38 @@ from race_utils import (
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
 
-ARCHIVIO_DIR = Path(__file__).parent.parent
-
-# Cartelle sorgenti
-GARE_DIR    = ARCHIVIO_DIR / "gare-sorgenti" / "dettagli"   # dettagli gara
-GPX_DIR     = ARCHIVIO_DIR / "gare-sorgenti" / "gpx"        # file gpx separati
-GARE_DIR.mkdir(parents=True, exist_ok=True)
-GPX_DIR.mkdir(parents=True, exist_ok=True)
-
-# Mirror pubblici (serviti dal browser)
-PUBLIC_GARE_DIR = ARCHIVIO_DIR / "public" / "gare-sorgenti" / "dettagli"
-PUBLIC_GPX_DIR  = ARCHIVIO_DIR / "public" / "gare-sorgenti" / "gpx"
-PUBLIC_GARE_DIR.mkdir(parents=True, exist_ok=True)
-PUBLIC_GPX_DIR.mkdir(parents=True, exist_ok=True)
+crea_cartelle()
 
 BG = "#ede9e2"
 ACCENT = "#fc5200"
 FG = "#1a1a1a"
 
 
-def update_gares_index():
-    """Wrapper locale — delega a race_utils con i path del progetto."""
-    _update_gares_index_util(gare_dir=GARE_DIR, archivio_dir=ARCHIVIO_DIR)
-
-
-# ── ESTRAZIONE SERIE ──────────────────────────────────────────────────────────
-
-def get_all_race_series() -> list:
-    """Estrae tutte le serie uniche dai dati delle gare (escludendo tappe individuali)."""
-    series_set = set()
-    for json_file in GARE_DIR.glob("*.json"):
-        try:
-            data = json.loads(json_file.read_text(encoding='utf-8'))
-            if data.get('tipo') == 'tappa':
-                continue
-            race_series = data.get('race_series', '')
-            if race_series:
-                series_set.add(race_series)
-        except Exception as exc:
-            logger.warning("get_all_race_series: impossibile leggere '%s': %s", json_file, exc)
-    return sorted(series_set)
-
-
-# ── UTILITÀ ──────────────────────────────────────────────────────────────────
-
-def load_all_races():
-    """Carica tutte le gare da gare-sorgenti/"""
-    races = []
-    for json_file in sorted(GARE_DIR.glob("*.json")):
-        try:
-            data = json.loads(json_file.read_text(encoding='utf-8'))
-            races.append((data.get("slug", "?"), data))
-        except Exception as exc:
-            logger.warning("load_all_races: impossibile leggere '%s': %s", json_file, exc)
-    return races
-
-
-def gpx_is_referenced(target_slug: str, exclude_slugs: set | None = None) -> bool:
-    """Ritorna True se esiste una gara che usa gpx_reference=target_slug."""
-    exclude = exclude_slugs or set()
-    for json_file in GARE_DIR.glob("*.json"):
-        try:
-            data = json.loads(json_file.read_text(encoding='utf-8'))
-        except Exception as exc:
-            logger.warning("gpx_is_referenced: impossibile leggere '%s': %s", json_file, exc)
-            continue
-        if data.get('slug') in exclude:
-            continue
-        if data.get('gpx_reference') == target_slug:
-            return True
-        if data.get('tipo') == 'tappa' and data.get('gpx_reference') == target_slug:
-            return True
-    return False
-
-
-def resolve_gpx_slug(slug: str, max_depth: int = 8) -> str | None:
-    """Segue la catena di gpx_reference fino allo slug che ha DAVVERO un file GPX.
-
-    Serve perché un riferimento deve puntare sempre alla sorgente reale del
-    tracciato: se punta a una gara/tappa che a sua volta è solo un riferimento
-    (nessun file -gpx.json proprio) il viewer non trova nessun punto e il
-    percorso non si carica.
-    Ritorna None se la catena non porta a nessun file GPX.
-    """
-    seen: set[str] = set()
-    current = slug
-    while current and current not in seen and len(seen) < max_depth:
-        if (GPX_DIR / f"{current}-gpx.json").exists():
-            return current
-        seen.add(current)
-        details = GARE_DIR / f"{current}.json"
-        if not details.exists():
-            return None
-        try:
-            current = json.loads(details.read_text(encoding='utf-8')).get('gpx_reference')
-        except Exception as exc:
-            logger.warning("resolve_gpx_slug: impossibile leggere '%s': %s", details, exc)
-            return None
-    return None
-
-
-def get_reference_info(slug: str) -> dict:
-    """Legge da una gara/tappa esistente i dati che vanno ereditati quando se ne
-    riusa il GPX: numero di giri, km/dislivello totali e del singolo giro.
-
-    Per le tappe il numero di giri può mancare nel JSON della tappa (vive nell'array
-    'tappe' della corsa madre): in quel caso viene letto da lì.
-    """
-    info = {'giri': 1, 'distanza_km': None, 'dislivello_m': None, 'luogo': None,
-            'disciplina': None, '_base_km': None, '_base_elev': None}
-    details = GARE_DIR / f"{slug}.json"
-    if not details.exists():
-        return info
-    try:
-        d = json.loads(details.read_text(encoding='utf-8'))
-    except Exception as exc:
-        logger.warning("get_reference_info: impossibile leggere '%s': %s", details, exc)
-        return info
-
-    meta = {}
-    parent_slug = d.get('corsa_a_tappe_slug')
-    if parent_slug and (GARE_DIR / f"{parent_slug}.json").exists():
-        try:
-            parent = json.loads((GARE_DIR / f"{parent_slug}.json").read_text(encoding='utf-8'))
-            meta = next((t for t in parent.get('tappe', []) if t.get('slug') == slug), {})
-        except Exception as exc:
-            logger.warning("get_reference_info: impossibile leggere '%s': %s", parent_slug, exc)
-
-    def pick(key):
-        return d.get(key) if d.get(key) is not None else meta.get(key)
-
-    try:
-        giri = max(1, int(pick('giri') or 1))
-    except (ValueError, TypeError):
-        giri = 1
-    info.update({
-        'giri': giri,
-        'distanza_km': pick('distanza_km'),
-        'dislivello_m': pick('dislivello_m'),
-        'luogo': pick('luogo'),
-        'disciplina': pick('disciplina'),
-        '_base_km': pick('_base_km'),
-        '_base_elev': pick('_base_elev'),
-    })
-    # Metriche del singolo giro: se non salvate, si ricavano dal totale
-    if info['_base_km'] is None and info['distanza_km']:
-        info['_base_km'] = round(float(info['distanza_km']) / giri, 4)
-    if info['_base_elev'] is None and info['dislivello_m']:
-        info['_base_elev'] = round(float(info['dislivello_m']) / giri)
-    return info
-
-
-def save_race(slug: str, data: dict):
-    """Salva i dettagli gara in gare-sorgenti/dettagli/ e, se presenti, i punti
-    GPX in gare-sorgenti/gpx/{slug}-gpx.json. Sincronizza in public/.
-    """
-    # Imposta race_series automaticamente dal titolo solo se mancante/vuota
-    if not data.get('race_series'):
-        titolo = data.get('titolo')
-        if titolo:
-            data['race_series'] = slugify(titolo)
-    else:
-        # Converti a minuscolo per evitare inconsistenze
-        data['race_series'] = data.get('race_series', '').lower().strip()
-
-    # ── Estrai gpx_points (vanno nel file separato) ──────────────────────────
-    gpx_points = data.pop('gpx_points', None)
-
-    # ── Salva dettagli ────────────────────────────────────────────────────────
-    json_path = GARE_DIR / f"{slug}.json"
-    data_clean = {k: v for k, v in data.items() if v is not None}
-    json_str = json.dumps(data_clean, ensure_ascii=False, indent=2)
-    json_path.write_text(json_str, encoding='utf-8')
-    PUBLIC_GARE_DIR.mkdir(parents=True, exist_ok=True)
-    (PUBLIC_GARE_DIR / f"{slug}.json").write_text(json_str, encoding='utf-8')
-
-    # ── Salva GPX separato (solo se fornito) ──────────────────────────────────
-    if gpx_points:
-        gpx_data = {"slug": slug, "gpx_points": gpx_points}
-        gpx_str = json.dumps(gpx_data, ensure_ascii=False, indent=2)
-        GPX_DIR.mkdir(parents=True, exist_ok=True)
-        (GPX_DIR / f"{slug}-gpx.json").write_text(gpx_str, encoding='utf-8')
-        PUBLIC_GPX_DIR.mkdir(parents=True, exist_ok=True)
-        (PUBLIC_GPX_DIR / f"{slug}-gpx.json").write_text(gpx_str, encoding='utf-8')
-
-    # Aggiorna l'indice per la navigazione tra serie
-    update_gares_index()
-
-
-def delete_race(slug: str):
-    """Elimina dettagli e file GPX dalla sorgente e da public/."""
-    # Dettagli
-    for p in [GARE_DIR / f"{slug}.json", PUBLIC_GARE_DIR / f"{slug}.json"]:
-        if p.exists():
-            p.unlink()
-
-    # File GPX separato
-    if not gpx_is_referenced(slug, exclude_slugs={slug}):
-        for p in [GPX_DIR / f"{slug}-gpx.json", PUBLIC_GPX_DIR / f"{slug}-gpx.json"]:
-            if p.exists():
-                p.unlink()
-
-    # Aggiorna l'indice per la navigazione tra serie
-    update_gares_index()
-
-
-def save_stage_race(race_slug: str, main_data: dict, stages: list, tipo: str = 'corsa_a_tappe', livello: str | None = None):
-    """Salva una corsa a tappe (o un campionato) con le sue tappe/prove.
-    
-    - race_slug: slug della corsa/campionato principale
-    - main_data: dati principali (titolo, data, genere, categoria, luogo, ...)
-    - stages: lista di dict con i dati di ogni tappa/prova:
-        {numero, nome, slug_tappa, data, distanza_km, dislivello_m, disciplina, gpx_points (opz.),
-         genere (opz., solo campionati), categoria (opz., solo campionati)}
-    - tipo: 'corsa_a_tappe' (default) oppure 'campionato'
-    - livello: per i campionati, es. 'Mondiale' / 'Europeo' (vedi LIVELLI_CAMPIONATO)
-    """
-    is_campionato = tipo == 'campionato'
-
-    # ── Normalizza i riferimenti GPX ─────────────────────────────────────────
-    # Un gpx_reference deve puntare sempre alla sorgente REALE del tracciato (uno
-    # slug con un proprio file -gpx.json), mai a una tappa/gara che a sua volta è
-    # solo un riferimento: nel viewer, in BMAP e nella pagina della corsa il
-    # percorso non si caricherebbe. Si risolve quindi la catena, tenendo conto
-    # sia dello stato in memoria di questa corsa (non ancora scritto su disco)
-    # sia di quello su disco.
-    _mem_own_gpx = {x['slug_tappa'] for x in stages if x.get('gpx_points') and not x.get('gpx_reference')}
-    _mem_refs    = {x['slug_tappa']: x.get('gpx_reference') for x in stages if x.get('gpx_reference')}
-
-    def _resolve_ref(ref):
-        seen = set()
-        while ref and ref not in seen:
-            if ref in _mem_own_gpx:
-                return ref
-            seen.add(ref)
-            if ref in _mem_refs:
-                ref = _mem_refs[ref]
-                continue
-            return resolve_gpx_slug(ref) or ref
-        return ref
-
-    for s in stages:
-        ref = s.get('gpx_reference')
-        if ref:
-            ref = _resolve_ref(ref)
-            # Riferimento a se stessa: la tappa ha già il proprio GPX
-            s['gpx_reference'] = None if ref == s['slug_tappa'] else ref
-
-    stage_slugs_all = {x['slug_tappa'] for x in stages}
-    refs_in_use     = {x.get('gpx_reference') for x in stages if x.get('gpx_reference')}
-
-    # Campionati: il nome della prova è FISSO, ricavato da genere/categoria/disciplina
-    # (es. "WJ Road Race", "WJ ITT"): mai un nome libero né "Prova N".
-    if is_campionato:
-        for s in stages:
-            s['nome'] = prova_nome(s.get('genere'), s.get('categoria'), s.get('disciplina'))
-
-    # Totali km/dislivello: per le corse a tappe è il percorso complessivo,
-    # per i campionati è una somma puramente statistica (le prove restano gare
-    # indipendenti, ma sapere quanti km "in totale" si sono disegnati è utile).
-    total_km  = sum(float(s.get('distanza_km') or 0) for s in stages)
-    total_elev = sum(float(s.get('dislivello_m') or 0) for s in stages)
-
-    # Array tappe/prove (solo metadata per il JSON principale)
-    tappe_meta = []
-    for s in stages:
-        tappa_meta = {
-            "numero":       s['numero'],
-            "nome":         s['nome'],
-            "slug":         s['slug_tappa'],
-            "data":         s.get('data', ''),
-            "distanza_km":  s.get('distanza_km'),
-            "dislivello_m": s.get('dislivello_m'),
-            "disciplina":   s.get('disciplina', 'Strada'),
-            "giri":         s.get('giri', 1) if s.get('giri', 1) > 1 else None,
-            "gpx_reference": s.get('gpx_reference') or None,
-        }
-        if is_campionato:
-            tappa_meta['genere']    = s.get('genere') or None
-            tappa_meta['categoria'] = s.get('categoria') or None
-            tappa_meta['luogo']     = s.get('luogo') or None
-        if s.get('disciplina') == 'Tipo pista':
-            tappa_meta['_base_km'] = s.get('_base_km')
-            tappa_meta['_base_elev'] = s.get('_base_elev')
-        tappe_meta.append({k: v for k, v in tappa_meta.items() if v is not None})
-
-    # Aggiorna i campi del main_data
-    main_data['tipo']         = tipo
-    if is_campionato:
-        main_data['livello']  = livello
-    main_data['n_tappe']      = len(stages)
-    main_data['distanza_km']  = round(total_km, 2) if total_km else None
-    main_data['dislivello_m'] = round(total_elev)  if total_elev else None
-    main_data['tappe']        = tappe_meta
-    main_data['slug']         = race_slug
-    if not main_data.get('race_series'):
-        main_data['race_series'] = slugify(main_data.get('titolo', ''))
-    else:
-        # Converti a minuscolo per evitare inconsistenze
-        main_data['race_series'] = main_data.get('race_series', '').lower().strip()
-
-    # Salva JSON principale
-    main_clean = {k: v for k, v in main_data.items() if v is not None}
-    main_str = json.dumps(main_clean, ensure_ascii=False, indent=2)
-    (GARE_DIR / f"{race_slug}.json").write_text(main_str, encoding='utf-8')
-    PUBLIC_GARE_DIR.mkdir(parents=True, exist_ok=True)
-    (PUBLIC_GARE_DIR / f"{race_slug}.json").write_text(main_str, encoding='utf-8')
-
-    # Salva ogni tappa/prova come JSON separato + GPX se disponibile
-    for s in stages:
-        stage_slug = s['slug_tappa']
-        # Per i campionati, genere/categoria sono quelli della singola prova
-        # (diversi da prova a prova); per le corse a tappe si eredita dalla corsa
-        stage_genere    = (s.get('genere') or main_data.get('genere', '')) if is_campionato else main_data.get('genere', '')
-        stage_categoria = ([s.get('categoria')] if is_campionato and s.get('categoria') else main_data.get('categoria', []))
-        # Campionati: solo il nome fisso della prova (es. "TEST WC — WJ Road Race"), senza "Prova N"
-        nome_label = s['nome'] if is_campionato else f"Tappa {s['numero']}: {s['nome']}"
-        stage_data = {
-            "titolo":               f"{main_data['titolo']} — {nome_label}",
-            "tipo":                 "tappa",
-            "nome_tappa":           s['nome'],
-            "numero_tappa":         s['numero'],
-            "corsa_a_tappe_slug":   race_slug,
-            "corsa_a_tappe_titolo": main_data['titolo'],
-            "race_series":          main_data.get('race_series', ''),
-            "data":                 s.get('data', ''),
-            "genere":               stage_genere,
-            "categoria":            stage_categoria,
-            "disciplina":           s.get('disciplina', 'Strada'),
-            "distanza_km":          s.get('distanza_km'),
-            "dislivello_m":         s.get('dislivello_m'),
-            "velocita_media_kmh":   s.get('velocita_media_kmh'),
-            "luogo":                s.get('luogo') or main_data.get('luogo'),
-            "slug":                 stage_slug,
-            # Il viewer (gara.html) legge i giri dal JSON della tappa: senza questo
-            # campo una tappa a più giri veniva mostrata come "1 giro".
-            "giri":                 s.get('giri', 1) if s.get('giri', 1) > 1 else None,
-        }
-        gpx_reference = s.get('gpx_reference')
-        if gpx_reference:
-            stage_data['gpx_reference'] = gpx_reference
-        # Aggiungi i dati del singolo giro se è Tipo pista
-        if s.get('disciplina') == 'Tipo pista':
-            if s.get('_base_km') is not None:
-                stage_data['_base_km'] = s.get('_base_km')
-            if s.get('_base_elev') is not None:
-                stage_data['_base_elev'] = s.get('_base_elev')
-        # Eredita WT dalla corsa a tappe principale
-        if main_data.get('wt'):
-            stage_data['wt'] = True
-        stage_clean = {k: v for k, v in stage_data.items() if v is not None}
-        stage_str = json.dumps(stage_clean, ensure_ascii=False, indent=2)
-        (GARE_DIR / f"{stage_slug}.json").write_text(stage_str, encoding='utf-8')
-        (PUBLIC_GARE_DIR / f"{stage_slug}.json").write_text(stage_str, encoding='utf-8')
-
-        gpx_points = s.get('gpx_points')
-        if gpx_reference:
-            # La tappa ora usa il GPX di un'altra: il suo file proprio si elimina
-            # SOLO se nessun altro lo sta usando come sorgente (altre tappe di
-            # questa corsa, oppure gare/tappe di altre corse). Prima veniva
-            # cancellato sempre e i riferimenti che puntavano qui restavano
-            # orfani → percorso non caricato.
-            still_needed = (
-                stage_slug in refs_in_use
-                or gpx_is_referenced(stage_slug, exclude_slugs=stage_slugs_all | {race_slug})
-            )
-            if not still_needed:
-                for p in [
-                    GPX_DIR / f"{stage_slug}-gpx.json",
-                    PUBLIC_GPX_DIR / f"{stage_slug}-gpx.json",
-                ]:
-                    if p.exists():
-                        p.unlink()
-        elif gpx_points:
-            gpx_data = {"slug": stage_slug, "gpx_points": gpx_points}
-            gpx_str  = json.dumps(gpx_data, ensure_ascii=False, indent=2)
-            GPX_DIR.mkdir(parents=True, exist_ok=True)
-            (GPX_DIR / f"{stage_slug}-gpx.json").write_text(gpx_str, encoding='utf-8')
-            PUBLIC_GPX_DIR.mkdir(parents=True, exist_ok=True)
-            (PUBLIC_GPX_DIR / f"{stage_slug}-gpx.json").write_text(gpx_str, encoding='utf-8')
-
-    update_gares_index()
-
-
-def delete_stage_race(slug: str, tappe: list):
-    """Elimina una corsa a tappe e tutte le sue tappe."""
-    # File principale
-    for p in [GARE_DIR / f"{slug}.json", PUBLIC_GARE_DIR / f"{slug}.json"]:
-        if p.exists():
-            p.unlink()
-
-    # Ogni tappa
-    stage_slugs = {t.get('slug', '') for t in tappe if t.get('slug')}
-    for tappa in tappe:
-        stage_slug = tappa.get('slug', '')
-        if not stage_slug:
-            continue
-        for p in [
-            GARE_DIR / f"{stage_slug}.json",
-            PUBLIC_GARE_DIR / f"{stage_slug}.json",
-        ]:
-            if p.exists():
-                p.unlink()
-
-        if not gpx_is_referenced(stage_slug, exclude_slugs=stage_slugs):
-            for p in [
-                GPX_DIR / f"{stage_slug}-gpx.json",
-                PUBLIC_GPX_DIR / f"{stage_slug}-gpx.json",
-            ]:
-                if p.exists():
-                    p.unlink()
-
-    update_gares_index()
-
-
-def git_push_changes(message: str = None) -> tuple:
-    """Esegue git add, commit e push automatico.
-    
-    Returns:
-        (success: bool, message: str)
-    """
-    import subprocess
-    import os
-
-    # Timeout generoso: le connessioni lente o i repository grandi possono impiegare più di 10s
-    GIT_PUSH_TIMEOUT = 60
-
-    try:
-        env = os.environ.copy()
-        env['GIT_TERMINAL_PROMPT'] = '0'
-
-        # git add
-        subprocess.run(
-            ["git", "add", "."],
-            cwd=ARCHIVIO_DIR,
-            capture_output=True,
-            text=True,
-            check=True,
-            env=env
-        )
-
-        if not message:
-            message = f"Update races database - {datetime.now().strftime('%Y-%m-%d %H:%M')}"
-
-        result = subprocess.run(
-            ["git", "commit", "-m", message],
-            cwd=ARCHIVIO_DIR,
-            capture_output=True,
-            text=True,
-            env=env
-        )
-
-        if result.returncode != 0 and "nothing to commit" not in result.stdout:
-            return False, f"Errore commit: {result.stderr}"
-
-        result = subprocess.run(
-            ["git", "push"],
-            cwd=ARCHIVIO_DIR,
-            capture_output=True,
-            text=True,
-            env=env,
-            timeout=GIT_PUSH_TIMEOUT
-        )
-
-        if "fatal:" in result.stderr and result.returncode != 0:
-            if "could not read" in result.stderr:
-                return False, "❌ Errore autenticazione Git:\nConfigura le credenziali con:\n  git config --global credential.helper store"
-            else:
-                return False, f"❌ Errore git: {result.stderr}"
-
-        return True, "✅ Push completato con successo!"
-
-    except subprocess.TimeoutExpired:
-        return False, f"❌ Timeout: Push non completato entro {GIT_PUSH_TIMEOUT}s"
-    except subprocess.CalledProcessError as e:
-        return False, f"Errore git: {e.stderr}"
-    except FileNotFoundError:
-        return False, "❌ Git non trovato. Assicurati che git sia installato."
-    except Exception as e:
-        return False, f"❌ Errore inaspettato: {str(e)}"
-
-
 # ── MAIN GUI ──────────────────────────────────────────────────────────────────
+
+def in_background(widget, lavoro, fatto):
+    """Esegue `lavoro` in un thread e passa il risultato a `fatto` nel thread
+    della finestra, che intanto resta utilizzabile."""
+    esito = []
+
+    def esegui():
+        try:
+            esito.append(lavoro())
+        except Exception as exc:
+            logger.error("Operazione non riuscita: %s", exc)
+            esito.append(None)
+
+    def aspetta():
+        if not widget.winfo_exists():
+            return
+        if esito:
+            fatto(esito[0])
+        else:
+            widget.after(100, aspetta)
+
+    threading.Thread(target=esegui, daemon=True).start()
+    widget.after(100, aspetta)
+
 
 class RaceManagerApp:
     def __init__(self, root):
@@ -701,9 +256,10 @@ class RaceManagerApp:
               bg="#0d9488", fg="white", padx=12, pady=8, relief="flat", bd=0,
               cursor="hand2", command=self.open_preview).pack(side="left", padx=6)
 
-        tk.Button(button_frame, text="📤 Push", font=("Helvetica", 10),
+        self.push_button = tk.Button(button_frame, text="📤 Push", font=("Helvetica", 10),
               bg="#8b5cf6", fg="white", padx=12, pady=8, relief="flat", bd=0,
-              cursor="hand2", command=self.push_changes).pack(side="left", padx=6)
+              cursor="hand2", command=self.push_changes)
+        self.push_button.pack(side="left", padx=6)
         
         self.refresh_list()
     
@@ -1074,11 +630,6 @@ GPX FILE:     {gpx_info}"""
         if gpx_data.get('gpx_points'):
             new_data['gpx_points'] = gpx_data['gpx_points']
         
-        # Salva coordinate per il bottone reverse geocoding nel dialog
-        if gpx_data.get('center_lat') and gpx_data.get('center_lon'):
-            new_data['_center_lat'] = gpx_data.get('center_lat')
-            new_data['_center_lon'] = gpx_data.get('center_lon')
-        
         self.open_add_race_form(new_data, is_new=True)
     
     def new_race_with_existing_gpx(self):
@@ -1346,6 +897,52 @@ GPX FILE:     {gpx_info}"""
             if data.get('_base_elev') is not None:
                 dislivello_raw = float(data.get('_base_elev') or 0)
         
+        per_giro = PerGiro(giri_iniziali, km_raw, dislivello_raw,
+                           testo_km=str(data.get('distanza_km', "") or ""),
+                           testo_elev=str(data.get('dislivello_m', "") or ""))
+
+        def scrivi_totali(giri):
+            km_txt, elev_txt = per_giro.totali(giri)
+            for campo, testo in (('distanza_km', km_txt), ('dislivello_m', elev_txt)):
+                entries[campo].delete(0, tk.END)
+                entries[campo].insert(0, testo)
+
+        def riferimento_scelto():
+            var = entries.get('gpx_reference')
+            testo = var.get() if var else ''
+            return '' if testo.startswith('[') else testo.split(' (')[0]
+
+        def cerca_luogo():
+            """Pulsante 🔍: legge il luogo dall'arrivo del percorso."""
+            punto = punto_arrivo(data.get('gpx_points'), riferimento_scelto(),
+                                 None if is_new else original_slug)
+            if not punto:
+                messagebox.showwarning("Attenzione", "Carica prima un GPX o scegline uno di riferimento.",
+                                       parent=edit_win)
+                return
+            feedback_label.config(text="⏳ Ricerca in corso…", fg="#7a746b")
+
+            def mostra(luogo):
+                if luogo:
+                    entries['luogo'].delete(0, tk.END)
+                    entries['luogo'].insert(0, luogo)
+                    feedback_label.config(text=f"✓ {luogo}", fg="#059669")
+                else:
+                    feedback_label.config(text="✗ Nessun luogo trovato", fg="#dc2626")
+                edit_win.after(3000, lambda: feedback_label.config(text=""))
+
+            in_background(edit_win, lambda: reverse_geocode(*punto), mostra)
+
+        def on_riferimento(*args):
+            """Scegliendo il GPX di un'altra gara se ne richiama anche il luogo."""
+            slug_ref = riferimento_scelto()
+            if not slug_ref:
+                return
+            luogo = get_reference_info(slug_ref).get('luogo')
+            if luogo:
+                entries['luogo'].delete(0, tk.END)
+                entries['luogo'].insert(0, luogo)
+
         # Ottieni lista dei file GPX disponibili per il riferimento
         gpx_files_list = sorted(GPX_DIR.glob("*-gpx.json"))
         gpx_slugs = []
@@ -1391,17 +988,18 @@ GPX FILE:     {gpx_info}"""
                 spinner.grid(row=i, column=1, sticky="w", padx=12, pady=6)
                 entries[key] = var
                 
-                def on_giri_change(*args, km_raw=km_raw, dislivello_raw=dislivello_raw, entries=entries):
+                def on_giri_change(*args):
                     try:
                         giri = int(entries['giri'].get())
-                        km_new = round(km_raw * giri, 2)
-                        dislivello_new = round(dislivello_raw * giri)
-                        entries['distanza_km'].delete(0, tk.END)
-                        entries['distanza_km'].insert(0, str(km_new))
-                        entries['dislivello_m'].delete(0, tk.END)
-                        entries['dislivello_m'].insert(0, str(dislivello_new))
-                    except:
-                        pass
+                    except (ValueError, tk.TclError):
+                        return
+                    if giri < 1:
+                        return
+                    if entries['disciplina'].get() == 'Tipo pista':
+                        per_giro.giri = giri
+                        return
+                    per_giro.leggi(entries['distanza_km'].get(), entries['dislivello_m'].get())
+                    scrivi_totali(giri)
                 
                 var.trace_add("write", on_giri_change)
                 
@@ -1590,40 +1188,24 @@ GPX FILE:     {gpx_info}"""
                     
                     entries[key] = series_entry
                 else:
-                    # Caso speciale per luogo: entry + bottone reverse geocoding se coordinate disponibili
-                    if key == "luogo" and (data.get('_center_lat') or data.get('_center_lon')):
+                    # Luogo: campo libero + 🔍 che lo legge dall'arrivo del percorso
+                    if key == "luogo":
                         f_row = tk.Frame(edit_win, bg=BG)
                         f_row.grid(row=i, column=1, sticky="ew", padx=12, pady=6)
                         f_row.grid_columnconfigure(0, weight=1)
-                        
+
                         luogo_entry = tk.Entry(f_row, font=("Helvetica", 10), fg=FG, relief="solid", bd=1)
                         luogo_entry.grid(row=0, column=0, sticky="ew")
                         luogo_entry.insert(0, str(data.get(key, "") or ""))
-                        
-                        feedback_label = tk.Label(f_row, text="", font=("Helvetica", 8), 
-                                                 fg="#059669", bg=BG)
+
+                        feedback_label = tk.Label(f_row, text="", font=("Helvetica", 8),
+                                                  fg="#059669", bg=BG)
                         feedback_label.grid(row=1, column=0, sticky="w", padx=0, pady=(2,0))
-                        
-                        def do_reverse_geocode(luogo_entry=luogo_entry, data=data, feedback_label=feedback_label):
-                            """Bottone per reverse geocoding on-demand"""
-                            lat = data.get('_center_lat')
-                            lon = data.get('_center_lon')
-                            if lat and lon:
-                                luogo = reverse_geocode(lat, lon)
-                                if luogo:
-                                    luogo_entry.delete(0, tk.END)
-                                    luogo_entry.insert(0, luogo)
-                                    feedback_label.config(text=f"✓ {luogo}")
-                                    # Scompare dopo 3 secondi
-                                    edit_win.after(3000, lambda: feedback_label.config(text=""))
-                                else:
-                                    feedback_label.config(text="✗ Nessun luogo trovato", fg="#dc2626")
-                                    edit_win.after(3000, lambda: feedback_label.config(text=""))
-                        
+
                         tk.Button(f_row, text="🔍", font=("Helvetica", 11), bg=BG, fg=FG,
-                                 relief="flat", bd=0, cursor="hand2",
-                                 command=do_reverse_geocode).grid(row=0, column=1, padx=(4,0))
-                        
+                                  relief="flat", bd=0, cursor="hand2",
+                                  command=lambda: cerca_luogo()).grid(row=0, column=1, padx=(4,0))
+
                         entries[key] = luogo_entry
                     else:
                         entry = tk.Entry(edit_win, width=35, font=("Helvetica", 10))
@@ -1743,54 +1325,32 @@ GPX FILE:     {gpx_info}"""
         if is_new:
             update_slug()
         
-        # ── Gestione Tipo pista: azzera km e dislivello ────────────────────────
-        # Salva i valori RAW di backup (per singolo giro) per il ripristino
-        km_dislivello_backup = {
-            'distanza_km': km_raw,
-            'dislivello_m': dislivello_raw,
-        }
-        
+        # ── Tipo pista: km e dislivello non si conteggiano ─────────────────────
+        era_pista = [data.get('disciplina') == 'Tipo pista']
+
         def on_disciplina_change(*args):
-            """Quando disciplina cambia: se è Tipo pista, svuota km e dislivello"""
-            disciplina_val = entries['disciplina'].get()
-            
-            if disciplina_val == "Tipo pista":
-                # Salva i valori RAW prima di cancellare (per ripristino successivo)
-                try:
-                    km_attuale = float(entries['distanza_km'].get()) if entries['distanza_km'].get() else 0
-                    dislivello_attuale = float(entries['dislivello_m'].get()) if entries['dislivello_m'].get() else 0
-                    giri_correnti = int(entries['giri'].get()) if entries['giri'].get() else 1
-                    if giri_correnti > 0:
-                        km_dislivello_backup['distanza_km'] = round(km_attuale / giri_correnti, 2)
-                        km_dislivello_backup['dislivello_m'] = round(dislivello_attuale / giri_correnti)
-                except:
-                    pass
-                
-                # Svuota i campi
+            pista = entries['disciplina'].get() == "Tipo pista"
+            if pista == era_pista[0]:
+                return      # es. Strada → ITT: i valori scritti restano
+            era_pista[0] = pista
+            if pista:
+                per_giro.leggi(entries['distanza_km'].get(), entries['dislivello_m'].get())
+                per_giro.scritto = {'km': '', 'elev': ''}
                 entries['distanza_km'].delete(0, tk.END)
                 entries['dislivello_m'].delete(0, tk.END)
             else:
-                # Se torna a un'altra disciplina e c'è un backup, ripristina moltiplicando per i giri correnti
                 try:
-                    giri_correnti = int(entries['giri'].get()) if entries['giri'].get() else 1
-                    if giri_correnti < 1:
-                        giri_correnti = 1
-                except:
-                    giri_correnti = 1
-                
-                if km_dislivello_backup['distanza_km'] is not None:
-                    km_ripristinato = round(km_dislivello_backup['distanza_km'] * giri_correnti, 2)
-                    entries['distanza_km'].delete(0, tk.END)
-                    entries['distanza_km'].insert(0, str(km_ripristinato))
-                if km_dislivello_backup['dislivello_m'] is not None:
-                    dislivello_ripristinato = round(km_dislivello_backup['dislivello_m'] * giri_correnti)
-                    entries['dislivello_m'].delete(0, tk.END)
-                    entries['dislivello_m'].insert(0, str(dislivello_ripristinato))
-        
+                    scrivi_totali(int(entries['giri'].get()))
+                except (ValueError, tk.TclError):
+                    scrivi_totali(per_giro.giri)
+
         # Se la disciplina è una StringVar, collega il binding
         if isinstance(entries['disciplina'], tk.StringVar):
             entries['disciplina'].trace_add("write", on_disciplina_change)
         
+        if isinstance(entries.get('gpx_reference'), tk.StringVar):
+            entries['gpx_reference'].trace_add("write", on_riferimento)
+
         def load_gpx_file():
             """Carica file GPX e aggiorna i dati della gara"""
             gpx_file = filedialog.askopenfilename(
@@ -1809,21 +1369,13 @@ GPX FILE:     {gpx_info}"""
                     messagebox.showwarning("Attenzione", "Il file GPX non contiene dati validi")
                     return
                 
-                # Aggiorna i dati con le informazioni dal GPX
-                is_pista = entries['disciplina'].get() == "Tipo pista"
-                if gpx_data.get('distanza_km'):
-                    km_dislivello_backup['distanza_km'] = gpx_data['distanza_km']
-                    if not is_pista:
-                        data['distanza_km'] = gpx_data['distanza_km']
-                        entries['distanza_km'].delete(0, tk.END)
-                        entries['distanza_km'].insert(0, str(gpx_data['distanza_km']))
-                
-                if gpx_data.get('dislivello_m'):
-                    km_dislivello_backup['dislivello_m'] = gpx_data['dislivello_m']
-                    if not is_pista:
-                        data['dislivello_m'] = gpx_data['dislivello_m']
-                        entries['dislivello_m'].delete(0, tk.END)
-                        entries['dislivello_m'].insert(0, str(gpx_data['dislivello_m']))
+                # Il GPX è un giro: i totali si calcolano con i giri impostati
+                per_giro.base = {'km': gpx_data.get('distanza_km'), 'elev': gpx_data.get('dislivello_m')}
+                if entries['disciplina'].get() != "Tipo pista":
+                    try:
+                        scrivi_totali(int(entries['giri'].get()))
+                    except (ValueError, tk.TclError):
+                        scrivi_totali(per_giro.giri)
                 
                 # Salva i punti GPX nei dati (save_race() li sposterà nel file separato)
                 data['gpx_points'] = gpx_data['gpx_points']
@@ -1833,17 +1385,6 @@ GPX FILE:     {gpx_info}"""
                 # Aggiorna anche il widget del combo GPX reference
                 if isinstance(entries.get('gpx_reference'), tk.StringVar):
                     entries['gpx_reference'].set(opzioni_gare[0])  # Imposta a "[GPX Caricato]"
-                
-                # Reverse geocoding per il luogo (se non è stato ancora impostato)
-                if gpx_data.get('center_lat') and gpx_data.get('center_lon'):
-                    if not entries['luogo'].get().strip():
-                        lat = gpx_data.get('center_lat')
-                        lon = gpx_data.get('center_lon')
-                        luogo = reverse_geocode(lat, lon)
-                        if luogo:
-                            data['luogo'] = luogo
-                            entries['luogo'].delete(0, tk.END)
-                            entries['luogo'].insert(0, luogo)
                 
                 messagebox.showinfo("Successo", "GPX caricato con successo!\nDistanza e dislivello sono stati aggiornati.")
                 
@@ -1901,11 +1442,12 @@ GPX FILE:     {gpx_info}"""
                 if key in ("distanza_km", "dislivello_m", "giri", "velocita_media_kmh"):
                     try:
                         if key == "giri":
-                            val = int(val) if val else 1
+                            val = max(1, int(val)) if str(val).strip() else 1
                         else:
-                            val = float(val) if val else None
-                    except:
-                        val = None
+                            val = parse_numero(val)
+                    except (ValueError, tk.TclError):
+                        messagebox.showerror("Errore", f"Valore non numerico nel campo '{key}': {val}", parent=edit_win)
+                        return
                 elif key == "race_series":
                     # Rendi case-insensitive: converti a minuscolo
                     val = val.lower() if val else ""
@@ -1917,8 +1459,8 @@ GPX FILE:     {gpx_info}"""
             if data.get('disciplina') == 'Tipo pista':
                 data['distanza_km'] = None
                 data['dislivello_m'] = None
-                data['_base_km'] = km_dislivello_backup.get('distanza_km')
-                data['_base_elev'] = km_dislivello_backup.get('dislivello_m')
+                data['_base_km'] = per_giro.base['km']
+                data['_base_elev'] = per_giro.base['elev']
             else:
                 data.pop('_base_km', None)
                 data.pop('_base_elev', None)
@@ -1944,6 +1486,15 @@ GPX FILE:     {gpx_info}"""
                 messagebox.showerror("Errore", "Slug obbligatorio")
                 return
             
+            if not validate_date_string(data.get('data', '')):
+                messagebox.showerror("Errore", "Data non valida (formato AAAA-MM-GG)", parent=edit_win)
+                return
+
+            motivo = slug_occupato(data['slug'], None if is_new else original_slug)
+            if motivo:
+                messagebox.showerror("Errore", motivo, parent=edit_win)
+                return
+
             # NAT Champ: campi del form → livello/paese nel JSON.
             # Validato PRIMA di rinominare/spostare i file, così un errore non lascia dati a metà.
             nat_attivo = bool(data.get('nat_champ', False))
@@ -1961,32 +1512,9 @@ GPX FILE:     {gpx_info}"""
                 data.pop('livello', None)
                 data.pop('paese', None)
             
-            # ── Rinomina file se lo slug è cambiato ──────────────────────────
+            # Slug cambiato: il GPX si sposta e chi lo richiamava viene aggiornato
             if not is_new and original_slug and original_slug != data.get('slug'):
-                new_slug_val = data['slug']
-
-                # Rinomina/aggiorna file GPX (se esiste) in tutte le cartelle
-                for gpx_dir in [GPX_DIR, PUBLIC_GPX_DIR]:
-                    old_gpx = gpx_dir / f"{original_slug}-gpx.json"
-                    new_gpx = gpx_dir / f"{new_slug_val}-gpx.json"
-                    if old_gpx.exists():
-                        try:
-                            gpx_content = json.loads(old_gpx.read_text(encoding='utf-8'))
-                            gpx_content['slug'] = new_slug_val
-                            new_gpx.write_text(
-                                json.dumps(gpx_content, ensure_ascii=False, indent=2),
-                                encoding='utf-8'
-                            )
-                            old_gpx.unlink()
-                        except Exception:
-                            old_gpx.rename(new_gpx)  # fallback senza aggiornare slug interno
-
-                # Rimuovi i vecchi file dettagli (il nuovo viene scritto da save_race)
-                for det_dir in [GARE_DIR, PUBLIC_GARE_DIR]:
-                    old_det = det_dir / f"{original_slug}.json"
-                    if old_det.exists():
-                        old_det.unlink()
-            # ─────────────────────────────────────────────────────────────────
+                rinomina_gara(original_slug, data['slug'])
 
             # Salva
             save_race(data.get('slug'), data)
@@ -2108,6 +1636,7 @@ GPX FILE:     {gpx_info}"""
                     categoria_prova = cat_raw or None
 
                 stages.append({
+                    '_slug_originale': None if duplicate_mode else stage_slug,
                     'numero':       t.get('numero', len(stages) + 1),
                     'nome':         t.get('nome', ''),
                     'slug_tappa':   stage_slug,
@@ -2133,7 +1662,6 @@ GPX FILE:     {gpx_info}"""
                 _s['numero'] = _i + 1
 
         selected_stage = [None]  # indice tappa selezionata
-        orphaned_stage_slugs: set[str] = set()  # slug di tappe da eliminare dal disco al salvataggio
 
         # ── layout principale con Canvas scrollabile ────────────────────────
         main_frame = tk.Frame(win, bg=BG)
@@ -2504,8 +2032,8 @@ GPX FILE:     {gpx_info}"""
             titolo = race_entries['titolo'].get().strip()
 
             if is_campionato:
-                data_s = date.today().isoformat()
-                year = data_s.split('-')[0]
+                date_prove = sorted(s['data'] for s in stages if s.get('data'))
+                year = (date_prove[0] if date_prove else date.today().isoformat()).split('-')[0]
                 livello_code = {'Mondiale': 'mondiale', 'Europeo': 'europeo'}.get(livello_var.get(), slugify(livello_var.get()))
                 if titolo:
                     new_slug = slugify(titolo) + f"-{year}"
@@ -2656,24 +2184,31 @@ GPX FILE:     {gpx_info}"""
         tk.Label(detail_lf, text="Giri circuito", font=("Helvetica", 9, "bold"), bg=BG, fg=FG).grid(
             row=6, column=0, sticky="w", padx=(0, 6), pady=3)
         giri_var = tk.IntVar(value=1)
+        per_stage = [PerGiro()]        # valori per giro della tappa nel pannello
+        caricando = [False]            # mentre si riempie il pannello, niente ricalcoli
+        era_pista_s = [False]
+
+        def _scrivi_totali_stage(giri):
+            km_txt, elev_txt = per_stage[0].totali(giri)
+            stage_entries['distanza_km'].set(km_txt)
+            stage_entries['dislivello_m'].set(elev_txt)
+
         tk.Spinbox(detail_lf, from_=1, to=50, textvariable=giri_var,
                    font=("Helvetica", 9), width=6).grid(row=6, column=1, sticky="w", pady=3)
         stage_entries['giri'] = giri_var
 
         def _on_giri_change(*_):
-            idx = selected_stage[0]
-            if idx is None:
+            if selected_stage[0] is None or caricando[0]:
                 return
             try:
                 giri = max(1, int(giri_var.get()))
-            except (ValueError, TypeError):
+            except (ValueError, tk.TclError):
                 return
-            base_km   = stages[idx].get('_base_km')
-            base_elev = stages[idx].get('_base_elev')
-            if base_km is not None:
-                stage_entries['distanza_km'].set(str(round(base_km * giri, 2)))
-            if base_elev is not None:
-                stage_entries['dislivello_m'].set(str(round(base_elev * giri)))
+            if disc_s_var.get() == 'Tipo pista':
+                per_stage[0].giri = giri
+                return
+            per_stage[0].leggi(stage_entries['distanza_km'].get(), stage_entries['dislivello_m'].get())
+            _scrivi_totali_stage(giri)
 
         giri_var.trace_add("write", _on_giri_change)
 
@@ -2685,44 +2220,22 @@ GPX FILE:     {gpx_info}"""
         disc_s_menu.grid(row=7, column=1, sticky="ew", pady=3)
         stage_entries['disciplina'] = disc_s_var
         
-        # ── Gestione Tipo pista per le tappe: azzera km e dislivello ────────────
-        km_dislivello_backup_s = {'distanza_km': None, 'dislivello_m': None}
-        
         def _on_stage_disciplina_change(*args):
-            """Quando disciplina della tappa cambia: se è Tipo pista, svuota km e dislivello"""
-            disciplina_val = disc_s_var.get()
-            
-            if disciplina_val == "Tipo pista":
-                # Salva i valori RAW prima di cancellare (per ripristino successivo)
-                try:
-                    km_attuale = float(stage_entries['distanza_km'].get()) if stage_entries['distanza_km'].get() else 0
-                    dislivello_attuale = float(stage_entries['dislivello_m'].get()) if stage_entries['dislivello_m'].get() else 0
-                    giri_correnti = int(stage_entries['giri'].get()) if stage_entries['giri'].get() else 1
-                    if giri_correnti > 0:
-                        km_dislivello_backup_s['distanza_km'] = round(km_attuale / giri_correnti, 2)
-                        km_dislivello_backup_s['dislivello_m'] = round(dislivello_attuale / giri_correnti)
-                except:
-                    pass
-                
-                # Svuota i campi usando il widget Entry direttamente
+            """Tipo pista: km e dislivello non si conteggiano."""
+            if caricando[0]:
+                return
+            pista = disc_s_var.get() == "Tipo pista"
+            if pista == era_pista_s[0]:
+                return
+            era_pista_s[0] = pista
+            if pista:
+                per_stage[0].leggi(stage_entries['distanza_km'].get(), stage_entries['dislivello_m'].get())
+                per_stage[0].scritto = {'km': '', 'elev': ''}
                 stage_entries['distanza_km'].set('')
                 stage_entries['dislivello_m'].set('')
             else:
-                # Se torna a un'altra disciplina e c'è un backup, ripristina moltiplicando per i giri correnti
-                try:
-                    giri_correnti = int(stage_entries['giri'].get()) if stage_entries['giri'].get() else 1
-                    if giri_correnti < 1:
-                        giri_correnti = 1
-                except:
-                    giri_correnti = 1
-                
-                if km_dislivello_backup_s['distanza_km'] is not None:
-                    km_ripristinato = round(km_dislivello_backup_s['distanza_km'] * giri_correnti, 2)
-                    stage_entries['distanza_km'].set(str(km_ripristinato))
-                if km_dislivello_backup_s['dislivello_m'] is not None:
-                    dislivello_ripristinato = round(km_dislivello_backup_s['dislivello_m'] * giri_correnti)
-                    stage_entries['dislivello_m'].set(str(dislivello_ripristinato))
-        
+                _scrivi_totali_stage(per_stage[0].giri)
+
         disc_s_var.trace_add("write", _on_stage_disciplina_change)
 
         # Riga luogo + bottone reverse geocoding (on-demand, usa coordinate GPX della tappa)
@@ -2741,56 +2254,35 @@ GPX FILE:     {gpx_info}"""
                                       fg="#059669", bg=BG)
         luogo_feedback_lbl.grid(row=1, column=0, sticky="w", pady=(2, 0))
 
-        def _geocode_stage_luogo():
-            """Reverse geocoding on-demand per la tappa corrente.
-
-            Cerca le coordinate in questo ordine:
-            1. _center_lat/_center_lon salvati quando si carica un GPX direttamente
-            2. Ultimo punto del file JSON del GPX di riferimento (gpx_reference)
-            """
+        def _cerca_luogo_tappa():
+            """Pulsante 🔍: legge il luogo dall'arrivo del percorso della tappa."""
             idx = selected_stage[0]
             if idx is None:
                 return
-            lat = stages[idx].get('_center_lat')
-            lon = stages[idx].get('_center_lon')
-
-            # Fallback: leggi le coordinate dall'ultimo punto del GPX di riferimento
-            if not lat or not lon:
-                gpx_ref = stages[idx].get('gpx_reference')
-                if gpx_ref:
-                    gpx_json_path = GPX_DIR / f"{gpx_ref}-gpx.json"
-                    try:
-                        gpx_json = json.loads(gpx_json_path.read_text(encoding='utf-8'))
-                        pts = gpx_json.get('gpx_points', [])
-                        if pts:
-                            last = pts[-1]
-                            lat = last.get('lat')
-                            lon = last.get('lon')
-                    except Exception as exc:
-                        logger.warning("_geocode_stage_luogo: impossibile leggere '%s': %s",
-                                       gpx_json_path, exc)
-
-            if not lat or not lon:
-                messagebox.showwarning(
-                    "Attenzione",
-                    "Nessuna coordinata disponibile.\nCarica prima un file GPX per questa tappa.",
-                    parent=win,
-                )
+            tappa = stages[idx]
+            salvato = None if tappa.get('_gpx_rimosso') else (tappa.get('_slug_originale') or tappa.get('slug_tappa'))
+            punto = punto_arrivo(tappa.get('gpx_points'), tappa.get('gpx_reference'), salvato)
+            if not punto:
+                messagebox.showwarning("Attenzione", "Carica prima un GPX per questa tappa.", parent=win)
                 return
             luogo_feedback_lbl.config(text="⏳ Ricerca in corso…", fg="#7a746b")
-            win.update_idletasks()
-            luogo = reverse_geocode(lat, lon)
-            if luogo:
-                luogo_stage_var.set(luogo)
-                stages[idx]['luogo'] = luogo
-                luogo_feedback_lbl.config(text=f"✓ {luogo}", fg="#059669")
-            else:
-                luogo_feedback_lbl.config(text="✗ Nessun luogo trovato", fg="#dc2626")
-            win.after(3000, lambda: luogo_feedback_lbl.config(text=""))
+
+            def mostra(luogo):
+                if luogo:
+                    tappa['luogo'] = luogo
+                    i_ora = selected_stage[0]
+                    if i_ora is not None and stages[i_ora] is tappa:
+                        luogo_stage_var.set(luogo)
+                    luogo_feedback_lbl.config(text=f"✓ {luogo}", fg="#059669")
+                else:
+                    luogo_feedback_lbl.config(text="✗ Nessun luogo trovato", fg="#dc2626")
+                win.after(3000, lambda: luogo_feedback_lbl.config(text=""))
+
+            in_background(win, lambda: reverse_geocode(*punto), mostra)
 
         tk.Button(luogo_frame, text="🔍", font=("Helvetica", 10), bg=BG, fg=FG,
                   relief="flat", bd=0, cursor="hand2",
-                  command=_geocode_stage_luogo).grid(row=0, column=1, padx=(4, 0))
+                  command=_cerca_luogo_tappa).grid(row=0, column=1, padx=(4, 0))
 
         stage_entries['luogo'] = luogo_stage_var
 
@@ -2889,32 +2381,17 @@ GPX FILE:     {gpx_info}"""
                 return
             stages[idx]['gpx_points'] = gpx_data['gpx_points']
             stages[idx]['gpx_reference'] = None
+            stages[idx].pop('_gpx_rimosso', None)
             stages[idx]['_base_km']   = gpx_data.get('distanza_km')
             stages[idx]['_base_elev'] = gpx_data.get('dislivello_m')
-            try:
-                giri = int(stage_entries['giri'].get())
-            except (ValueError, TypeError):
-                giri = 1
-            giri = max(1, giri)
-            
-            # Se è Tipo pista, salva solo in _base_km/_base_elev (non in distanza_km/dislivello_m)
-            is_pista = stage_entries['disciplina'].get() == 'Tipo pista'
-            
-            if gpx_data.get('distanza_km'):
-                if not is_pista:
-                    km_val = round(gpx_data['distanza_km'] * giri, 2)
-                    stage_entries['distanza_km'].set(str(km_val))
-                    stages[idx]['distanza_km'] = km_val
-            if gpx_data.get('dislivello_m'):
-                if not is_pista:
-                    elev_val = round(gpx_data['dislivello_m'] * giri)
-                    stage_entries['dislivello_m'].set(str(elev_val))
-                    stages[idx]['dislivello_m'] = elev_val
-            
-            # Salva coordinate per il bottone reverse geocoding (on-demand)
-            if gpx_data.get('center_lat') and gpx_data.get('center_lon'):
-                stages[idx]['_center_lat'] = gpx_data['center_lat']
-                stages[idx]['_center_lon'] = gpx_data['center_lon']
+            per_stage[0].base = {'km': gpx_data.get('distanza_km'), 'elev': gpx_data.get('dislivello_m')}
+            # Se è Tipo pista i totali non si conteggiano
+            if stage_entries['disciplina'].get() != 'Tipo pista':
+                try:
+                    giri = max(1, int(stage_entries['giri'].get()))
+                except (ValueError, tk.TclError):
+                    giri = 1
+                _scrivi_totali_stage(giri)
             
             gpx_status_var.set("GPX caricato")
             gpx_status_lbl.config(fg="#059669")
@@ -2926,6 +2403,7 @@ GPX FILE:     {gpx_info}"""
                 return
             stages[idx]['gpx_points'] = None
             stages[idx]['gpx_reference'] = None
+            stages[idx]['_gpx_rimosso'] = True
             stages[idx].pop('_base_km',   None)
             stages[idx].pop('_base_elev', None)
             gpx_status_var.set("Nessun GPX caricato")
@@ -3031,25 +2509,20 @@ GPX FILE:     {gpx_info}"""
                 stages[idx]['giri']          = ref_info['giri']
                 stages[idx]['_base_km']      = ref_info['_base_km']
                 stages[idx]['_base_elev']    = ref_info['_base_elev']
-                if not stages[idx].get('luogo') and ref_info.get('luogo'):
+                if ref_info.get('luogo'):     # il luogo si richiama insieme al GPX
                     stages[idx]['luogo'] = ref_info['luogo']
                     luogo_stage_var.set(ref_info['luogo'])
-                # Prima _base_*, poi il valore dello spinner: il trace dei giri
-                # ricalcola km/dislivello a partire dai valori del singolo giro.
+                stages[idx].pop('_gpx_rimosso', None)
+                per_stage[0].base = {'km': ref_info['_base_km'], 'elev': ref_info['_base_elev']}
+                per_stage[0].giri = ref_info['giri']
+                caricando[0] = True
                 stage_entries['giri'].set(ref_info['giri'])
+                caricando[0] = False
                 if stage_entries['disciplina'].get() == 'Tipo pista':
-                    # Tipo pista: km/dislivello non si conteggiano, restano solo le metriche del giro
-                    if ref_info['_base_km'] is not None:
-                        km_dislivello_backup_s['distanza_km'] = ref_info['_base_km']
-                    if ref_info['_base_elev'] is not None:
-                        km_dislivello_backup_s['dislivello_m'] = ref_info['_base_elev']
                     stage_entries['distanza_km'].set('')
                     stage_entries['dislivello_m'].set('')
                 else:
-                    if ref_info['_base_km'] is not None:
-                        stage_entries['distanza_km'].set(str(round(ref_info['_base_km'] * ref_info['giri'], 2)))
-                    if ref_info['_base_elev'] is not None:
-                        stage_entries['dislivello_m'].set(str(round(ref_info['_base_elev'] * ref_info['giri'])))
+                    _scrivi_totali_stage(ref_info['giri'])
                 gpx_status_var.set(f"GPX di riferimento: {chosen_slug}")
                 gpx_status_lbl.config(fg="#2563eb")
                 _refresh_stages_list()
@@ -3089,22 +2562,19 @@ GPX FILE:     {gpx_info}"""
             if current is not None:
                 selected_stage[0] = stages.index(current)
 
-        def _save_current_stage():
+        def _save_current_stage() -> bool:
             idx = selected_stage[0]
             if idx is None:
-                return
-            try:
-                km = float(stage_entries['distanza_km'].get()) if stage_entries['distanza_km'].get().strip() else None
-            except ValueError:
-                km = None
-            try:
-                elev = float(stage_entries['dislivello_m'].get()) if stage_entries['dislivello_m'].get().strip() else None
-            except ValueError:
-                elev = None
-            try:
-                vel = float(stage_entries['velocita_media_kmh'].get()) if stage_entries['velocita_media_kmh'].get().strip() else None
-            except ValueError:
-                vel = None
+                return True
+            numeri = {}
+            for campo in ('distanza_km', 'dislivello_m', 'velocita_media_kmh'):
+                testo = stage_entries[campo].get()
+                try:
+                    numeri[campo] = parse_numero(testo)
+                except ValueError:
+                    messagebox.showerror("Errore", f"Valore non numerico nel campo '{campo}': {testo}", parent=win)
+                    return False
+            km, elev, vel = numeri['distanza_km'], numeri['dislivello_m'], numeri['velocita_media_kmh']
             try:
                 giri = int(stage_entries['giri'].get())
             except (ValueError, TypeError):
@@ -3150,22 +2620,19 @@ GPX FILE:     {gpx_info}"""
             if is_campionato:
                 stages[idx]['nome'] = prova_nome(stages[idx]['genere'], stages[idx]['categoria'], stages[idx]['disciplina'])
             
-            # Se la tappa è Tipo pista, forza distanza_km e dislivello_m a None (non conteggiati)
             if stages[idx]['disciplina'] == 'Tipo pista':
                 stages[idx]['distanza_km'] = None
                 stages[idx]['dislivello_m'] = None
-                # Preserva i dati del singolo giro (_base_km e _base_elev) se presenti
-                # (sono stati salvati dal caricamento GPX o dal backup del cambio disciplina)
-                if not stages[idx].get('_base_km'):
-                    if km_dislivello_backup_s['distanza_km'] is not None:
-                        stages[idx]['_base_km'] = km_dislivello_backup_s['distanza_km']
-                if not stages[idx].get('_base_elev'):
-                    if km_dislivello_backup_s['dislivello_m'] is not None:
-                        stages[idx]['_base_elev'] = km_dislivello_backup_s['dislivello_m']
+            else:
+                per_stage[0].giri = stages[idx]['giri']
+                per_stage[0].leggi(stage_entries['distanza_km'].get(), stage_entries['dislivello_m'].get())
+            stages[idx]['_base_km'] = per_stage[0].base['km']
+            stages[idx]['_base_elev'] = per_stage[0].base['elev']
             
             if is_campionato:
                 _resort_stages_by_date()
             _refresh_stages_list()
+            return True
 
         tk.Button(detail_lf, text=("Applica modifiche prova" if is_campionato else "Applica modifiche tappa"), font=("Helvetica", 9, "bold"),
                   bg=ACCENT, fg="white", relief="flat", bd=0, cursor="hand2",
@@ -3248,10 +2715,7 @@ GPX FILE:     {gpx_info}"""
             if idx is None or idx >= len(stages):
                 return
             s = stages[idx]
-            
-            # Reset backup quando carica una tappa nuova
-            km_dislivello_backup_s['distanza_km'] = None
-            km_dislivello_backup_s['dislivello_m'] = None
+            caricando[0] = True
             
             numero_tappa_var.set(int(s.get('numero', idx + 1)))
             stage_entries['nome'].set(s.get('nome', ''))
@@ -3260,7 +2724,7 @@ GPX FILE:     {gpx_info}"""
             stage_entries['dislivello_m'].set(str(s.get('dislivello_m', '') or ''))
             stage_entries['velocita_media_kmh'].set(str(s.get('velocita_media_kmh', '') or ''))
             stage_entries['disciplina'].set(s.get('disciplina', 'Strada'))
-            stage_entries['luogo'].set(s.get('luogo', ''))
+            stage_entries['luogo'].set(s.get('luogo') or '')
             luogo_feedback_lbl.config(text="")   # resetta feedback geocoding
             stage_entries['giri'].set(int(s.get('giri', 1)))
             slug_t_var.set(s.get('slug_tappa') or _stage_auto_slug(s))
@@ -3276,15 +2740,19 @@ GPX FILE:     {gpx_info}"""
                 gpx_status_var.set("Nessun GPX caricato")
                 gpx_status_lbl.config(fg="#7a746b")
             
-            # Se la tappa è "Tipo pista", svuota km e dislivello e carica il backup dai dati salvati
-            if s.get('disciplina') == 'Tipo pista':
+            giri = max(1, int(s.get('giri') or 1))
+            pista = s.get('disciplina') == 'Tipo pista'
+            if pista:
                 stage_entries['distanza_km'].set('')
                 stage_entries['dislivello_m'].set('')
-                # Se presenti nei dati della tappa, carica i dati del singolo giro nel backup
-                if s.get('_base_km') is not None:
-                    km_dislivello_backup_s['distanza_km'] = s.get('_base_km')
-                if s.get('_base_elev') is not None:
-                    km_dislivello_backup_s['dislivello_m'] = s.get('_base_elev')
+            base = {}
+            for chiave, campo in (('_base_km', 'distanza_km'), ('_base_elev', 'dislivello_m')):
+                base[chiave] = s.get(chiave) or (s[campo] / giri if s.get(campo) else None)
+            per_stage[0] = PerGiro(giri, base['_base_km'], base['_base_elev'],
+                                   testo_km=stage_entries['distanza_km'].get(),
+                                   testo_elev=stage_entries['dislivello_m'].get())
+            era_pista_s[0] = pista
+            caricando[0] = False
 
         def _on_stage_select(event):
             sel = stage_listbox.curselection()
@@ -3293,7 +2761,10 @@ GPX FILE:     {gpx_info}"""
             new_idx = sel[0]
             if selected_stage[0] == new_idx:
                 return
-            _save_current_stage()  # salva la tappa precedente prima di cambiare
+            if not _save_current_stage():  # salva la tappa precedente prima di cambiare
+                stage_listbox.selection_clear(0, tk.END)
+                stage_listbox.selection_set(selected_stage[0])
+                return
             selected_stage[0] = new_idx
             _load_stage_detail(new_idx)
             # Ripristina la selezione corretta nel listbox (corretta dopo _refresh_stages_list)
@@ -3304,7 +2775,8 @@ GPX FILE:     {gpx_info}"""
 
         # ── Aggiungi / Rimuovi tappa ─────────────────────────────────────────
         def _add_stage():
-            _save_current_stage()  # salva quella attuale prima
+            if not _save_current_stage():  # salva quella attuale prima
+                return
             num = len(stages) + 1
             new_s = {
                 'numero':       num,
@@ -3345,18 +2817,10 @@ GPX FILE:     {gpx_info}"""
             ok = messagebox.askyesno("Conferma", f"Rimuovere '{stages[idx].get('nome', '')}'?", parent=win)
             if not ok:
                 return
-            # Traccia lo slug della tappa rimossa come orfano
-            removed_slug = stages[idx].get('slug_tappa', '')
-            if removed_slug:
-                orphaned_stage_slugs.add(removed_slug)
             stages.pop(idx)
-            # Rinumera: traccia i vecchi slug prima di sovrascriverli
             for i, s in enumerate(stages):
-                old_slug = s.get('slug_tappa', '')
                 s['numero'] = i + 1
                 s['slug_tappa'] = _stage_auto_slug(s)
-                if old_slug and old_slug != s['slug_tappa']:
-                    orphaned_stage_slugs.add(old_slug)
             selected_stage[0] = None
             _refresh_stages_list()
             # svuota dettaglio
@@ -3379,7 +2843,8 @@ GPX FILE:     {gpx_info}"""
         btn_frame.pack(fill="x")
 
         def _save_all():
-            _save_current_stage()  # assicura che l'ultima tappa sia salvata
+            if not _save_current_stage():  # assicura che l'ultima tappa sia salvata
+                return
 
             titolo      = race_entries['titolo'].get().strip()
             race_series = race_entries['race_series'].get().strip()
@@ -3390,8 +2855,6 @@ GPX FILE:     {gpx_info}"""
                 messagebox.showerror("Errore", "Titolo obbligatorio", parent=win); return
             if not race_slug:
                 messagebox.showerror("Errore", "Slug obbligatorio", parent=win); return
-            if is_new and (GARE_DIR / f"{race_slug}.json").exists():
-                messagebox.showerror("Errore", "Slug gia esistente. Cambia data o slug.", parent=win); return
             if not stages:
                 messagebox.showerror("Errore", f"Aggiungi almeno una {'prova' if is_campionato else 'tappa'}", parent=win); return
 
@@ -3427,7 +2890,32 @@ GPX FILE:     {gpx_info}"""
                         return
 
             if is_new:
+                _auto_slug()            # l'anno del campionato viene dalle date delle prove
                 _refresh_stage_slugs()
+                race_slug = race_entries['slug'].get().strip()
+
+            date_inserite = [s['data'] for s in stages if s.get('data')]
+            if not is_campionato:
+                date_inserite += [v for v in (race_entries['data_inizio'].get().strip(),
+                                              race_entries['data_fine'].get().strip()) if v]
+            for testo in date_inserite:
+                if not validate_date_string(testo):
+                    messagebox.showerror("Errore", f"Data non valida: {testo} (formato AAAA-MM-GG)", parent=win); return
+
+            # Nessuno slug deve sovrascrivere una gara di qualcun altro
+            prima = original_slug if not is_new else None
+            proprie = set() if is_new else {t.get('slug') for t in data.get('tappe', [])}
+            motivo = slug_occupato(race_slug, prima)
+            visti = {race_slug}
+            for s in stages:
+                slug_t = s['slug_tappa']
+                if motivo:
+                    break
+                motivo = (f"Due {'prove' if is_campionato else 'tappe'} hanno lo slug '{slug_t}'"
+                          if slug_t in visti else slug_occupato(slug_t, propri=proprie))
+                visti.add(slug_t)
+            if motivo:
+                messagebox.showerror("Errore", motivo, parent=win); return
 
             if is_campionato:
                 # Nessun range di date unico: la data "principale" (usata per
@@ -3469,34 +2957,8 @@ GPX FILE:     {gpx_info}"""
                 race_slug, main, stages,
                 tipo='campionato' if is_campionato else 'corsa_a_tappe',
                 livello=livello,
+                originale=None if is_new else original_slug,
             )
-
-            # In edit mode, se lo slug della corsa è cambiato, elimina i vecchi file principali
-            if not is_new and original_slug and original_slug != race_slug:
-                for p in [
-                    GARE_DIR / f"{original_slug}.json",
-                    PUBLIC_GARE_DIR / f"{original_slug}.json",
-                ]:
-                    if p.exists():
-                        p.unlink()
-                # Segna tutte le tappe con il vecchio slug come orfane
-                if data.get('tappe'):
-                    for old_tappa in data['tappe']:
-                        old_stage_slug = old_tappa.get('slug', '')
-                        if old_stage_slug:
-                            orphaned_stage_slugs.add(old_stage_slug)
-
-            # Elimina file orfani (tappe rimosse o rinumerate con slug diverso)
-            current_stage_slugs = {s['slug_tappa'] for s in stages}
-            for orphan_slug in orphaned_stage_slugs - current_stage_slugs:
-                for p in [
-                    GARE_DIR / f"{orphan_slug}.json",
-                    PUBLIC_GARE_DIR / f"{orphan_slug}.json",
-                    GPX_DIR / f"{orphan_slug}-gpx.json",
-                    PUBLIC_GPX_DIR / f"{orphan_slug}-gpx.json",
-                ]:
-                    if p.exists():
-                        p.unlink()
 
             messagebox.showinfo("Salvato", "Corsa a tappe salvata con successo!", parent=win)
             win.destroy()
@@ -3631,6 +3093,10 @@ GPX FILE:     {gpx_info}"""
         else:
             if new_data.get('data'):
                 new_data['data'] = bump_date_year(new_data.get('data'))
+            if not new_data.get('gpx_reference'):
+                sorgente = resolve_gpx_slug(slug)
+                if sorgente:
+                    new_data['gpx_reference'] = sorgente
             self.open_add_race_form(new_data, is_new=True)
     
     
@@ -3681,6 +3147,16 @@ GPX FILE:     {gpx_info}"""
             if ok:
                 delete_stage_race(slug, data.get('tappe', []))
                 messagebox.showinfo("Eliminato", f"{'Campionato' if tipo == 'campionato' else 'Corsa a tappe'} e tutte le {elemento} rimosse dal database")
+                self.refresh_list()
+        elif tipo == 'tappa':
+            ok = messagebox.askyesno("Conferma", f"Eliminare '{title}' dalla sua corsa?\nQuesta azione è irreversibile.")
+            if ok:
+                try:
+                    elimina_tappa(slug)
+                except ValueError as exc:
+                    messagebox.showerror("Errore", str(exc))
+                    return
+                messagebox.showinfo("Eliminato", "Tappa rimossa")
                 self.refresh_list()
         else:
             ok = messagebox.askyesno("Conferma", f"Eliminare '{title}'?\nQuesta azione è irreversibile.")
@@ -3813,7 +3289,10 @@ GPX FILE:     {gpx_info}"""
             self._preview_proc = None
             return
         try:
-            os.killpg(os.getpgid(proc.pid), 15)
+            if os.name == 'nt':     # npm avvia Node come figlio: si chiude tutto l'albero
+                subprocess.run(['taskkill', '/F', '/T', '/PID', str(proc.pid)], capture_output=True, check=True)
+            else:
+                os.killpg(os.getpgid(proc.pid), 15)
         except Exception:
             try:
                 proc.terminate()
@@ -3831,11 +3310,17 @@ GPX FILE:     {gpx_info}"""
             if not messagebox.askyesno("Controllo dati", domanda, default='no' if errori else 'yes',
                                        icon='warning'):
                 return
-        success, msg = git_push_changes()
-        if success:
-            messagebox.showinfo("Git Push", msg)
-        else:
-            messagebox.showerror("Errore Git", msg)
+        self.push_button.config(state="disabled", text="⏳ Push in corso…")
+
+        def fine(esito):
+            self.push_button.config(state="normal", text="📤 Push")
+            success, msg = esito or (False, "❌ Push interrotto: vedi la console.")
+            if success:
+                messagebox.showinfo("Git Push", msg)
+            else:
+                messagebox.showerror("Errore Git", msg)
+
+        in_background(self.root, git_push_changes, fine)
 
 
 if __name__ == "__main__":
