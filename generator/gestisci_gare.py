@@ -36,7 +36,7 @@ from archivio import (
     PerGiro, crea_cartelle, parse_numero, slug_occupato,
     get_all_race_series, load_all_races, resolve_gpx_slug, get_reference_info,
     save_race, delete_race, rinomina_gara, save_stage_race, delete_stage_race,
-    elimina_tappa, git_push_changes, punto_arrivo,
+    elimina_tappa, git_push_changes, punto_arrivo, modifiche_git, solo_gare,
 )
 from controlla_dati import controlla, riassunto
 from race_utils import (
@@ -92,6 +92,35 @@ def in_background(widget, lavoro, fatto):
 
     threading.Thread(target=esegui, daemon=True).start()
     widget.after(100, aspetta)
+
+
+def stato_campi(widget, salta=()) -> tuple:
+    """Valori di tutti i campi sotto `widget`: serve a capire se un modulo è cambiato."""
+    valori = []
+    for w in widget.winfo_children():
+        if w in salta or isinstance(w, tk.Toplevel):
+            continue
+        if isinstance(w, (tk.Entry, tk.Spinbox, ttk.Entry)):
+            valori.append(w.get())
+        elif isinstance(w, tk.Text):
+            valori.append(w.get("1.0", "end-1c"))
+        elif isinstance(w, (tk.Checkbutton, ttk.Checkbutton, tk.Radiobutton, ttk.Radiobutton)):
+            valori.append(str(w.getvar(str(w.cget("variable")))))
+        elif isinstance(w, (tk.Menubutton, ttk.Menubutton)) and str(w.cget("textvariable")):
+            valori.append(str(w.getvar(str(w.cget("textvariable")))))
+        valori.extend(stato_campi(w, salta))
+    return tuple(valori)
+
+
+def chiudi_modulo(win) -> bool:
+    """Chiude un modulo; se ha modifiche non salvate chiede prima conferma."""
+    modificato = getattr(win, 'modificato', None)
+    if modificato and modificato() and not messagebox.askyesno(
+            "Chiudere senza salvare?", "Le modifiche non salvate andranno perse.",
+            default='no', icon='warning', parent=win):
+        return False
+    win.destroy()
+    return True
 
 
 class RaceManagerApp:
@@ -1538,9 +1567,16 @@ GPX FILE:     {gpx_info}"""
         tk.Button(button_frame, text="Salva", bg=ACCENT, fg="white", padx=16, pady=6,
                  relief="flat", bd=0, cursor="hand2", command=save_changes).pack(side="left", padx=(0, 6))
         tk.Button(button_frame, text="Annulla", bg="#d1d5db", fg=FG, padx=16, pady=6,
-                 relief="flat", bd=0, cursor="hand2", command=edit_win.destroy).pack(side="left")
+                 relief="flat", bd=0, cursor="hand2", command=lambda: chiudi_modulo(edit_win)).pack(side="left")
         
         edit_win.columnconfigure(1, weight=1)
+
+        def stato():
+            return stato_campi(edit_win), id(data.get('gpx_points'))
+
+        iniziale = stato()
+        edit_win.modificato = lambda: stato() != iniziale
+        edit_win.protocol("WM_DELETE_WINDOW", lambda: chiudi_modulo(edit_win))
     
     def add_stage_race(self):
         """Apre il form per creare una nuova corsa a tappe"""
@@ -2711,6 +2747,8 @@ GPX FILE:     {gpx_info}"""
                 stage_listbox.selection_set(selected_stage[0])
 
         # ── Helper: carica dettagli tappa nel pannello ──────────────────────
+        pannello_caricato = [None]    # campi della tappa com'erano appena mostrati
+
         def _load_stage_detail(idx: int):
             if idx is None or idx >= len(stages):
                 return
@@ -2753,6 +2791,7 @@ GPX FILE:     {gpx_info}"""
                                    testo_elev=stage_entries['dislivello_m'].get())
             era_pista_s[0] = pista
             caricando[0] = False
+            pannello_caricato[0] = stato_campi(detail_lf)
 
         def _on_stage_select(event):
             sel = stage_listbox.curselection()
@@ -2969,7 +3008,25 @@ GPX FILE:     {gpx_info}"""
                   cursor="hand2", command=_save_all).pack(side="left", padx=(0, 8))
         tk.Button(btn_frame, text="Annulla", font=("Helvetica", 10),
                   bg="#d1d5db", fg=FG, padx=14, pady=8, relief="flat", bd=0,
-                  cursor="hand2", command=win.destroy).pack(side="left")
+                  cursor="hand2", command=lambda: chiudi_modulo(win)).pack(side="left")
+
+        def firma_tappa(s):
+            def testo(v):
+                if v is None or v == '':
+                    return ''
+                return str(float(v)) if isinstance(v, (int, float)) else str(v)
+            return (tuple(testo(s.get(k)) for k in (
+                        'numero', 'nome', 'data', 'disciplina', 'distanza_km', 'dislivello_m',
+                        'velocita_media_kmh', 'luogo', 'slug_tappa', 'genere', 'categoria', 'gpx_reference'))
+                    + (testo(s.get('giri') or 1), len(s.get('gpx_points') or []), bool(s.get('_gpx_rimosso'))))
+
+        def stato():
+            return stato_campi(win, salta=(detail_lf,)), tuple(firma_tappa(s) for s in stages)
+
+        iniziale = stato()
+        win.modificato = lambda: (stato() != iniziale or (
+            selected_stage[0] is not None and stato_campi(detail_lf) != pannello_caricato[0]))
+        win.protocol("WM_DELETE_WINDOW", lambda: chiudi_modulo(win))
 
         # Dimensione finestra
         win.update_idletasks()
@@ -3310,6 +3367,80 @@ GPX FILE:     {gpx_info}"""
             if not messagebox.askyesno("Controllo dati", domanda, default='no' if errori else 'yes',
                                        icon='warning'):
                 return
+        files = modifiche_git()
+        if files is None:
+            messagebox.showerror("Errore Git", "Non riesco a leggere lo stato della repo (git è installato?).")
+        elif files:
+            self._scegli_cosa_pubblicare(files)
+        else:
+            self._esegui_push([])       # niente di nuovo: partono i commit rimasti
+
+    def _scegli_cosa_pubblicare(self, files: dict):
+        """Mostra i file che finiranno online prima di fare commit e push."""
+        gare = [f for f in files if solo_gare(f)]
+        altri = [f for f in files if not solo_gare(f)]
+        win = tk.Toplevel(self.root)
+        win.title("Cosa pubblicare")
+        win.geometry("760x520")
+        win.configure(bg=BG)
+        win.transient(self.root)
+        win.grab_set()
+
+        VERDE, VIOLA = "#059669", "#4f46e5"      # stessi colori dei due pulsanti
+        STATI = {                                 # simbolo, testo, sfondo riga
+            'nuovo':      ("+", "#047857", "#ecfdf5"),
+            'modificato': ("●", "#b45309", "#fffbeb"),
+            'eliminato':  ("✕", "#b91c1c", "#fef2f2"),
+        }
+
+        testata = tk.Frame(win, bg=BG)
+        testata.pack(fill="x", padx=12, pady=(12, 6))
+        for testo, numero, colore in (("Gare", len(gare), VERDE), ("Altri file", len(altri), VIOLA)):
+            tk.Label(testata, text=f"{testo}: {numero}", font=("Helvetica", 11, "bold"),
+                     bg=colore, fg="white", padx=12, pady=5).pack(side="left", padx=(0, 8))
+        for nome, (simbolo, colore, _) in reversed(list(STATI.items())):
+            tk.Label(testata, text=f"{simbolo} {nome}", font=("Helvetica", 9, "bold"),
+                     bg=BG, fg=colore).pack(side="right", padx=(8, 0))
+
+        bottoni = tk.Frame(win, bg=BG)
+        bottoni.pack(side="bottom", fill="x", padx=12, pady=12)
+        riquadro = tk.Frame(win, bg="white", relief="solid", bd=1)
+        riquadro.pack(fill="both", expand=True, padx=12)
+        barra = tk.Scrollbar(riquadro)
+        barra.pack(side="right", fill="y")
+        elenco = tk.Listbox(riquadro, font=("Consolas", 10), bg="white", bd=0, highlightthickness=0,
+                            activestyle="none", yscrollcommand=barra.set)
+        elenco.pack(side="left", fill="both", expand=True)
+        barra.config(command=elenco.yview)
+
+        def riga(testo, colore, sfondo):
+            elenco.insert(tk.END, testo)
+            elenco.itemconfig(tk.END, fg=colore, bg=sfondo,
+                              selectforeground=colore, selectbackground=sfondo)
+
+        for titolo, gruppo, colore in (("ALTRI FILE", altri, VIOLA), ("GARE", gare, VERDE)):
+            if gruppo:
+                riga(f"  {titolo}", "white", colore)
+                for f in gruppo:
+                    simbolo, testo_colore, sfondo = STATI[files[f]]
+                    riga(f"  {simbolo}  {f}", testo_colore, sfondo)
+
+        def pubblica(scelti):
+            win.destroy()
+            self._esegui_push(scelti)
+
+        def bottone(testo, comando, colore, lato="left"):
+            tk.Button(bottoni, text=testo, bg=colore, fg="white" if colore != "#d1d5db" else FG,
+                      relief="flat", bd=0, padx=14, pady=7, cursor="hand2",
+                      command=comando).pack(side=lato, padx=(0, 8))
+
+        if gare:
+            bottone("Pubblica solo le gare", lambda: pubblica(gare), "#059669")
+        if altri:
+            bottone("Pubblica tutto", lambda: pubblica(list(files)), "#4f46e5")
+        bottone("Annulla", win.destroy, "#d1d5db", "right")
+
+    def _esegui_push(self, files: list):
         self.push_button.config(state="disabled", text="⏳ Push in corso…")
 
         def fine(esito):
@@ -3320,7 +3451,7 @@ GPX FILE:     {gpx_info}"""
             else:
                 messagebox.showerror("Errore Git", msg)
 
-        in_background(self.root, git_push_changes, fine)
+        in_background(self.root, lambda: git_push_changes(files=files), fine)
 
 
 if __name__ == "__main__":
@@ -3328,6 +3459,9 @@ if __name__ == "__main__":
     app = RaceManagerApp(root)
 
     def _on_close():
+        for w in list(root.winfo_children()):
+            if isinstance(w, tk.Toplevel) and hasattr(w, 'modificato') and not chiudi_modulo(w):
+                return
         app.stop_preview()
         root.destroy()
 

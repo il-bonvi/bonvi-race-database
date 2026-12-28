@@ -658,20 +658,55 @@ def elimina_tappa(slug: str):
     update_gares_index()
 
 
-def git_push_changes(message: str = None) -> tuple:
-    """git add, commit e push. Ritorna (riuscito, messaggio)."""
+def _git(*args, entrata=None, timeout=60):
     # LC_ALL=C: i messaggi di git restano in inglese e si possono riconoscere
-    env = dict(os.environ, GIT_TERMINAL_PROMPT='0', LC_ALL='C')
+    env = dict(os.environ, GIT_TERMINAL_PROMPT='0', LC_ALL='C', GIT_LITERAL_PATHSPECS='1')
+    return subprocess.run(["git", *args], cwd=ARCHIVIO_DIR, capture_output=True, text=True,
+                          input=entrata, encoding='utf-8', errors='replace', env=env, timeout=timeout)
 
-    def git(*args, timeout=60):
-        return subprocess.run(["git", *args], cwd=ARCHIVIO_DIR, capture_output=True, text=True,
-                              encoding='utf-8', errors='replace', env=env, timeout=timeout)
+
+def solo_gare(percorso: str) -> bool:
+    """True per i file che cambiano quando si gestiscono le gare."""
+    return percorso.startswith('gare-sorgenti/') or percorso == 'public/gare-index.json'
+
+
+def modifiche_git() -> dict | None:
+    """{percorso: 'nuovo' | 'modificato' | 'eliminato'} rispetto all'ultimo commit
+    (None se git non risponde)."""
     try:
-        r = git("add", ".")
-        if r.returncode:
+        r = _git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode:
+        return None
+
+    def stato(codice):
+        if 'D' in codice:
+            return 'eliminato'
+        return 'nuovo' if codice == '??' or 'A' in codice else 'modificato'
+
+    return {voce[3:]: stato(voce[:2]) for voce in sorted(r.stdout.split('\0'), key=lambda v: v[3:]) if voce}
+
+
+def git_push_changes(message: str = None, files: list | None = None) -> tuple:
+    """Commit e push. `files` limita il commit a quei percorsi (None = tutto).
+    Ritorna (riuscito, messaggio)."""
+    git = _git
+    try:
+        da_file = ["--pathspec-from-file=-", "--pathspec-file-nul"]
+        elenco = '\0'.join(files) if files else None
+        if files is None:
+            r = git("add", ".")
+        elif files:
+            r = git("add", "-A", *da_file, entrata=elenco)
+        else:
+            r = None
+        if r is not None and r.returncode:
             return False, f"❌ Errore git add: {r.stderr}"
-        if git("diff", "--cached", "--quiet").returncode:   # c'è qualcosa da committare
-            r = git("commit", "-m", message or f"Update races database - {datetime.now():%Y-%m-%d %H:%M}")
+        # c'è qualcosa da committare?
+        if files != [] and git("diff", "--cached", "--quiet").returncode:
+            testo = message or f"Update races database - {datetime.now():%Y-%m-%d %H:%M}"
+            r = git("commit", "-m", testo, *(da_file if files else []), entrata=elenco)
             if r.returncode:
                 return False, f"❌ Errore commit: {r.stderr or r.stdout}"
         r = git("push")

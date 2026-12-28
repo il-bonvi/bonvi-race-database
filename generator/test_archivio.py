@@ -172,6 +172,30 @@ class Git(Base):
         self.assertFalse(riuscito)
         self.assertIn('git pull', messaggio)
 
+    def test_pubblica_solo_le_gare(self):
+        def git(dove, *args):
+            return subprocess.run(['git', '-C', str(dove), *args], check=True,
+                                  capture_output=True, text=True).stdout
+        remoto, a = self.radice / 'r.git', self.radice / 'a'
+        git(self.radice, 'init', '-q', '--bare', str(remoto))
+        git(self.radice, 'clone', '-q', str(remoto), str(a))
+        git(a, 'config', 'user.email', 't@t')
+        git(a, 'config', 'user.name', 't')
+        archivio.imposta_cartella(a)
+        archivio.crea_cartelle()
+        self.gara('città', gpx_points=PUNTI_A)
+        (a / 'dimenticato.zip').write_text('x')
+        (a / 'gia-in-stage.txt').write_text('x')
+        git(a, 'add', 'gia-in-stage.txt')
+        files = archivio.modifiche_git()
+        self.assertEqual(files['dimenticato.zip'], 'nuovo')
+        gare = [f for f in files if archivio.solo_gare(f)]
+        self.assertTrue(archivio.git_push_changes(files=gare)[0])
+        online = git(a, 'ls-tree', '-r', '--name-only', '-z', 'HEAD').split('\0')
+        self.assertIn('gare-sorgenti/dettagli/città.json', online)
+        self.assertNotIn('dimenticato.zip', online)
+        self.assertNotIn('gia-in-stage.txt', online)
+
 
 if __name__ == '__main__':
     unittest.main()
