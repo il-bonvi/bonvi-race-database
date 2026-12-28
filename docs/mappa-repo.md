@@ -21,7 +21,9 @@ Codice AGPL, nome e logo riservati, nessuna licenza sui dati gara (scelta): `REA
 GPX → race_utils.py → JSON in gare-sorgenti → deploy copia in public/gare-sorgenti → Astro + public/gara.html (iframe in `[slug].astro` ~r.1145).
 
 ## File grandi (righe indicative, leggere con sed)
-- gestisci_gare.py (3365): in_background 73; RaceManagerApp 97: lista/filtri 266, add_race 544, form gara 877-1550 (save_changes 1398), form tappe 1552-3008 (_save_all 2875), edit 3009, duplica 3062, elimina 3133, preview 3198, push 3333
+- gestisci_gare.py (1969): lista, form gara singola (open_add_race_form riga 844), edit/duplica/elimina (da 1536), anteprima, push (1860)
+- form_tappe/ (corse a tappe e campionati, classe FormTappe; stato in self): __init__.py finestra e ordine di costruzione · dati_corsa.py · elenco.py · pannello.py · gpx.py (percorso e luogo) · salva.py
+- ui_comune.py: colori, in_background, stato_campi, chiudi_modulo
 - archivio.py (677): PerGiro/parse_numero, sposta_riferimenti/cedi_gpx/slug_occupato, save_race, rinomina_gara, save_stage_race, elimina_tappa, git_push_changes
 - race_utils.py (451): costanti/NAT 31-66, PAESI_BANDIERA 136, prova_nome/sigla 122-128, parse_gpx 204, update_gares_index 364
 - genera_report.py (701): ask_metadata 183, main 599
