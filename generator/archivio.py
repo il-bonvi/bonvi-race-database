@@ -667,7 +667,8 @@ def _git(*args, entrata=None, timeout=60):
 
 def solo_gare(percorso: str) -> bool:
     """True per i file che cambiano quando si gestiscono le gare."""
-    return percorso.startswith('gare-sorgenti/') or percorso == 'public/gare-index.json'
+    return (percorso.startswith('gare-sorgenti/')
+            or percorso in ('public/gare-index.json', 'public/gare-catalogo.json'))
 
 
 def modifiche_git() -> dict | None:

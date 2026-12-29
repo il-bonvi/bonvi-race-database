@@ -18,7 +18,7 @@
       "numero": 1,
       "nome": "Tappa 1 - Crono",
       "slug": "3-giorni-trevigiana-S1-2026-DA",
-      "data": "2027-08-29",
+      "data": "2026-08-29",
       "distanza_km": 9.68,
       "dislivello_m": 208.0,
       "disciplina": "ITT"
@@ -27,7 +27,7 @@
       "numero": 2,
       "nome": "Tappa 2",
       "slug": "3-giorni-trevigiana-S2-2026-DA",
-      "data": "2027-08-30",
+      "data": "2026-08-30",
       "distanza_km": 63.63,
       "dislivello_m": 794.0,
       "disciplina": "Strada"

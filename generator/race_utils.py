@@ -7,7 +7,7 @@ Contiene:
   - slugify / categoria_code / get_slug_suffix
   - parse_gpx / haversine
   - reverse_geocode  (con retry + backoff esponenziale)
-  - update_gares_index
+  - update_gares_index (scrive anche il catalogo)
   - bump_date_year
 """
 
@@ -359,6 +359,95 @@ def reverse_geocode(lat: float, lon: float) -> str | None:
     return None
 
 
+# ── CATALOGO GARE ─────────────────────────────────────────────────────────────
+# public/gare-catalogo.json: una riga per ogni evento «creabile» (gara singola,
+# corsa a tappe, prova di campionato). Lo legge bDataer. I contenitori dei
+# campionati e le tappe delle corse a tappe non hanno una riga propria.
+
+def _leggi_json(percorso: Path) -> dict | None:
+    try:
+        with open(percorso, 'r', encoding='utf-8') as f:
+            dati = json.load(f)
+        return dati if isinstance(dati, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _lista(valore) -> list:
+    if isinstance(valore, list):
+        return valore
+    return [valore] if valore else []
+
+
+def build_gare_catalogo(gare_dir: Path) -> list:
+    gare = {}
+    for percorso in sorted(gare_dir.glob("*.json")):
+        gara = _leggi_json(percorso)
+        if gara and gara.get("slug"):
+            gare[gara["slug"]] = gara
+
+    righe = []
+    for slug, gara in gare.items():
+        tipo = gara.get("tipo")
+        if tipo == "campionato":
+            continue
+        nome = gara.get("titolo")
+        serie = gara.get("race_series")
+        if tipo == "tappa":
+            madre = gare.get(gara.get("corsa_a_tappe_slug")) or {}
+            if madre.get("tipo") != "campionato":
+                continue  # tappa di una corsa: compare dentro la corsa
+            tipo = "prova"
+            evento = (gara.get("nome_tappa") or "").strip()
+            if evento and madre.get("titolo"):
+                nome = f"{madre['titolo'].strip()} {evento}"
+        elif tipo != "corsa_a_tappe":
+            tipo = "gara"
+
+        riga = {
+            "slug": slug,
+            "nome": nome,
+            "serie": serie,
+            "tipo": tipo,
+            "genere": gara.get("genere"),
+            "categorie": _lista(gara.get("categoria")),
+            "luogo": gara.get("luogo"),
+            "data": gara.get("data_inizio") or gara.get("data"),
+            "data_fine": gara.get("data_fine") or gara.get("data"),
+            "distanza_km": gara.get("distanza_km"),
+            "dislivello_m": gara.get("dislivello_m"),
+            "velocita_media_kmh": gara.get("velocita_media_kmh"),
+        }
+        if tipo == "corsa_a_tappe":
+            tappe = []
+            for voce in sorted(gara.get("tappe") or [], key=lambda t: t.get("numero") or 0):
+                dettaglio = gare.get(voce.get("slug")) or {}
+                tappe.append({
+                    "slug": voce.get("slug"),
+                    "numero": voce.get("numero"),
+                    "data": dettaglio.get("data") or voce.get("data"),
+                    "distanza_km": dettaglio.get("distanza_km") or voce.get("distanza_km"),
+                    "dislivello_m": dettaglio.get("dislivello_m") or voce.get("dislivello_m"),
+                })
+            riga["tappe"] = tappe
+        righe.append(riga)
+
+    righe.sort(key=lambda r: (r["data"] or "", r["slug"]))
+    return righe
+
+
+def update_gare_catalogo(gare_dir: Path, archivio_dir: Path) -> None:
+    percorso = archivio_dir / "public" / "gare-catalogo.json"
+    try:
+        percorso.parent.mkdir(parents=True, exist_ok=True)
+        righe = build_gare_catalogo(gare_dir)
+        # una riga per evento: diff leggibili in git senza gonfiare il file
+        testo = ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in righe)
+        percorso.write_text(f"[\n{testo}\n]\n" if righe else "[]\n", encoding="utf-8")
+    except Exception as exc:
+        logger.error("update_gare_catalogo: impossibile scrivere '%s': %s", percorso, exc)
+
+
 # ── INDICE GARE ───────────────────────────────────────────────────────────────
 
 def update_gares_index(gare_dir: Path, archivio_dir: Path) -> None:
@@ -422,6 +511,8 @@ def update_gares_index(gare_dir: Path, archivio_dir: Path) -> None:
         logger.debug("update_gares_index: scritte %d gare in '%s'", len(races), index_path)
     except Exception as exc:
         logger.error("update_gares_index: impossibile scrivere '%s': %s", index_path, exc)
+
+    update_gare_catalogo(gare_dir, archivio_dir)
 
 
 # ── UTILITÀ DATA ──────────────────────────────────────────────────────────────

@@ -197,5 +197,28 @@ class Git(Base):
         self.assertNotIn('gia-in-stage.txt', online)
 
 
+class Catalogo(Base):
+    def catalogo(self):
+        testo = (self.radice / 'public' / 'gare-catalogo.json').read_text(encoding='utf-8')
+        return {r['slug']: r for r in json.loads(testo)}
+
+    def test_riga_di_gara_senza_coordinate(self):
+        self.gara('a', gpx_points=list(PUNTI_A), luogo='Udine, IT')
+        riga = self.catalogo()['a']
+        self.assertEqual((riga['tipo'], riga['luogo']), ('gara', 'Udine, IT'))
+        self.assertNotIn('partenza', riga)
+
+    def test_tappe_dentro_la_corsa_e_prove_di_campionato(self):
+        self.gara('corsa', tipo='corsa_a_tappe',
+                  tappe=[{'numero': 1, 'slug': 's1', 'data': '2026-05-01'}])
+        self.gara('s1', tipo='tappa', corsa_a_tappe_slug='corsa')
+        self.gara('europei', tipo='campionato')
+        self.gara('prova', tipo='tappa', corsa_a_tappe_slug='europei', nome_tappa='WJ ITT')
+        righe = self.catalogo()
+        self.assertEqual(set(righe), {'corsa', 'prova'})
+        self.assertEqual(righe['corsa']['tappe'][0]['slug'], 's1')
+        self.assertEqual(righe['prova']['nome'], 'europei WJ ITT')
+
+
 if __name__ == '__main__':
     unittest.main()
